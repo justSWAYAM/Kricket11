@@ -1,8 +1,9 @@
 # Running Cricket11
 
 Run commands from the repository root. Docker Desktop with Compose v2 is
-sufficient for the live stack. Existing local setup: `.env` and the initial
-`data/cricket.dump` are present but intentionally excluded from Git.
+sufficient for local development. The first startup restores the bundled
+`infrastructure/cricket.dump` into an empty PostgreSQL volume. This includes
+cricket data only. Each developer has a separate database.
 
 ```sh
 docker compose up -d --build
@@ -19,16 +20,14 @@ one-shot jobs; exit code 0 is expected. The database has no host port.
 
 ## New machine
 
-Create a private `.env` with `POSTGRES_PASSWORD` and `API_PASSWORD` set to
-different random hex values. On an empty database, place a trusted custom-format
-PostgreSQL 18 dump of the cricket schemas at `data/cricket.dump`, or initialize
-from Cricsheet with the commands below. When using an existing snapshot, build
-the API image before the first migration:
+Use the startup command above. Compose provides local-only development
+passwords on its internal network. For custom credentials, set `POSTGRES_PASSWORD`
+and `API_PASSWORD` to different random hex values in a private `.env` before
+first startup. Keep existing `.env` files for initialized volumes.
 
-```sh
-docker compose build api web
-docker compose up -d
-```
+To override the bundled snapshot, place a trusted PostgreSQL 18 custom-format
+dump at `data/cricket.dump` before startup. If `ipl.snapshot` already exists,
+the seed skips restoration, including after a Git pull.
 
 Alternative without a dump:
 

@@ -4,7 +4,7 @@ services:
     image: postgres:18-alpine
     environment:
       POSTGRES_DB: cricket
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: &db_password ${POSTGRES_PASSWORD:-local-postgres}
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
@@ -18,13 +18,14 @@ services:
       db: {condition: service_healthy}
     volumes:
       - ./data:/snapshots:ro
+      - ./infrastructure/cricket.dump:/seed.dump:ro
       - ./infrastructure/seed.sh:/seed.sh:ro
     environment:
       PGHOST: db
       PGUSER: postgres
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGPASSWORD: *db_password
       PGDATABASE: cricket
-      API_PASSWORD: ${API_PASSWORD:?Set API_PASSWORD in .env}
+      API_PASSWORD: ${API_PASSWORD:-local-api}
     command: ["sh","/seed.sh"]
   migrate:
     image: cricket11-v2-api
@@ -32,7 +33,7 @@ services:
     depends_on:
       seed: {condition: service_completed_successfully}
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/cricket?schema=app
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-local-postgres}@db:5432/cricket?schema=app
     command: ["npm","run","migrate"]
   api:
     image: cricket11-v2-api
@@ -43,7 +44,7 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
     environment:
-      DATABASE_URL: postgresql://cricket_api:${API_PASSWORD}@db:5432/cricket
+      DATABASE_URL: &api_url postgresql://cricket_api:${API_PASSWORD:-local-api}@db:5432/cricket
       HOST: 0.0.0.0
       GRID_EXTERNAL: "true"
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3011}
@@ -72,7 +73,7 @@ services:
     depends_on:
       api: {condition: service_healthy}
     environment:
-      DATABASE_URL: postgresql://cricket_api:${API_PASSWORD}@db:5432/cricket
+      DATABASE_URL: *api_url
       API_ORIGIN: http://api:4011
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3011}
     deploy:
@@ -105,7 +106,7 @@ services:
     depends_on:
       db: {condition: service_healthy}
     environment:
-      CRICKET_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/cricket
+      CRICKET_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-local-postgres}@db:5432/cricket
     volumes:
       - ./data:/work/data
 volumes:

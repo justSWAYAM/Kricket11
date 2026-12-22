@@ -1,8 +1,12 @@
 #!/bin/sh
 set -eu
 if [ "$(psql -Atc "SELECT to_regclass('ipl.snapshot') IS NULL")" = t ]; then
-  test -s /snapshots/cricket.dump || { echo 'No snapshot: see docs/setup.md for pipeline import.'; exit 1; }
-  pg_restore -d cricket -1 --no-owner --no-privileges /snapshots/cricket.dump
+  snapshot=/seed.dump
+  if [ -s /snapshots/cricket.dump ]; then
+    snapshot=/snapshots/cricket.dump
+  fi
+  echo "Restoring cricket data from $snapshot"
+  pg_restore -d cricket -1 --no-owner --no-privileges "$snapshot"
   vacuumdb --analyze-only -d cricket
 fi
 psql -v ON_ERROR_STOP=1 <<'SQL'
