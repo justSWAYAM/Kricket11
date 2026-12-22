@@ -1,0 +1,76 @@
+{
+  "site": "Cricket11 2.0",
+  "origins": {
+    "web": "http://localhost:3011",
+    "developmentWeb": "http://localhost:3000",
+    "api": "http://localhost:4011",
+    "composeInternalApi": "http://api:4011"
+  },
+  "routing": "The web app serves one document at /. Game and account views are case-sensitive URL fragments. /grid and /top10 are not registered paths. Replace the web origin for other deployments.",
+  "pages": [
+    {"name":"Home","url":"http://localhost:3011/"},
+    {"name":"Cricket Grid","url":"http://localhost:3011/#Grid","modes":["Easy","Hard","Classic","Local multiplayer"]},
+    {"name":"Top 10","url":"http://localhost:3011/#Top%2010","modes":["Easy","Hard"]},
+    {"name":"Higher or Lower","url":"http://localhost:3011/#Higher%20or%20Lower","includes":["Streak sharing dialog"]},
+    {"name":"Daily challenge","url":"http://localhost:3011/#Daily"},
+    {"name":"Player stats","url":"http://localhost:3011/#Player%20stats"},
+    {"name":"Profile","url":"http://localhost:3011/#Profile","includes":["Login","Register","Guest import","Sync","History"]},
+    {"name":"Feedback","url":"http://localhost:3011/#Feedback"},
+    {"name":"Admin","url":"http://localhost:3011/#Admin","access":"Admin account only"}
+  ],
+  "homeSections": [
+    {"name":"Games","url":"http://localhost:3011/#games"},
+    {"name":"The Pavilion and trophy cabinet","url":"http://localhost:3011/#pavilion"}
+  ],
+  "queryVariants": [
+    {"name":"Stadium without team ribbon","url":"http://localhost:3011/?stands=off"},
+    {"name":"OAuth success, redirects to Profile","url":"http://localhost:3011/?login=success"},
+    {"name":"OAuth failure, redirects to Profile","url":"http://localhost:3011/?login=failed"}
+  ],
+  "apiNotes": [
+    "Use the same-origin /api/ URLs in the browser. The proxy removes /api before forwarding to Fastify. /health is backend-only.",
+    "POST requests require application/json. A supplied Origin must match WEB_ORIGIN. Authenticated requests use the session cookie scoped to /api.",
+    "The list covers explicitly registered application methods. Framework-generated HEAD/OPTIONS, build chunks and transient blob URLs are not independent application endpoints.",
+    "Grid, Top 10 and Higher or Lower use /api/games and local gameplay. Only Daily has a per-answer endpoint."
+  ],
+  "api": [
+    {"method":"GET","url":"http://localhost:3011/api/games","backend":"http://localhost:4011/games","access":"public","purpose":"IST game pack, players, Grid, Top 10, streak decks and paused games","optionalHeader":"If-None-Match"},
+    {"method":"GET","url":"http://localhost:3011/api/players","backend":"http://localhost:4011/players","access":"public","query":{"q":"Player name or alias, 2–60 characters"},"example":"http://localhost:3011/api/players?q=Kohli","purpose":"Up to 12 IPL career stats results"},
+    {"method":"GET","url":"http://localhost:3011/api/daily","backend":"http://localhost:4011/daily","access":"public, optional session","purpose":"Daily puzzle and any saved answer"},
+    {"method":"POST","url":"http://localhost:3011/api/daily/answer","backend":"http://localhost:4011/daily/answer","access":"public, optional session","body":{"day":"YYYY-MM-DD","choice":"higher | lower"},"purpose":"Grade the daily answer and retain first account attempt"},
+    {"method":"GET","url":"http://localhost:3011/api/me","backend":"http://localhost:4011/me","access":"public, optional session","purpose":"Session, Google availability and latest 500 results"},
+    {"method":"POST","url":"http://localhost:3011/api/auth/register","backend":"http://localhost:4011/auth/register","access":"public","body":{"username":"3–32 letters, digits or underscores","password":"10–128 characters","avatar":"optional avatar ID","favoriteTeam":"optional team code or null"},"purpose":"Create account and session"},
+    {"method":"POST","url":"http://localhost:3011/api/profile","backend":"http://localhost:4011/profile","access":"signed in","body":{"accountId":"current account ID","username":"3–32 letters, digits or underscores","avatar":"tiger | penguin | fox | panda | koala","favoriteTeam":"team or country code, or null"},"purpose":"Complete Google onboarding or update profile"},
+    {"method":"POST","url":"http://localhost:3011/api/auth/login","backend":"http://localhost:4011/auth/login","access":"public","body":{"username":"string","password":"string"},"purpose":"Start session"},
+    {"method":"POST","url":"http://localhost:3011/api/auth/logout","backend":"http://localhost:4011/auth/logout","access":"optional session","body":{},"purpose":"Clear session"},
+    {"method":"GET","url":"http://localhost:3011/api/auth/google","backend":"http://localhost:4011/auth/google","access":"public when Google OAuth is configured","purpose":"Start Google sign-in"},
+    {"method":"GET","url":"http://localhost:3011/api/auth/google/callback","backend":"http://localhost:4011/auth/google/callback","access":"Google redirect and matching OAuth cookie","query":{"code":"authorization code","state":"OAuth state"},"purpose":"Verify sign-in and redirect to login outcome"},
+    {"method":"POST","url":"http://localhost:3011/api/sync","backend":"http://localhost:4011/sync","access":"signed in","body":{"accountId":"current account ID","rows":[{"key":"UUID","day":"YYYY-MM-DD","playedAt":"ISO UTC datetime","game":"Grid | Hard Grid | Multiplayer | Top 10 | Hard Top 10 | Higher or Lower","score":"integer","total":"integer","detail":"string up to 60 characters"}]},"purpose":"Upload 1–100 practice results per batch, including guest imports"},
+    {"method":"POST","url":"http://localhost:3011/api/feedback","backend":"http://localhost:4011/feedback","access":"public","body":{"game":"1–40 characters","message":"1–1000 characters"},"purpose":"Submit feedback"},
+    {"method":"GET","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Settings, feedback, scheduled puzzles and account count"},
+    {"method":"POST","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Send one action","bodyVariants":[
+      {"type":"pause","game":"Grid | Top 10 | Higher or Lower | Daily","paused":"boolean"},
+      {"type":"alias","id":"8-character lowercase hexadecimal player ID","alias":"up to 60 characters, empty to clear"},
+      {"type":"top","level":"easy | hard","metric":"runs | wickets | catches | sixes | fours | empty to clear"},
+      {"type":"feedback","id":"feedback UUID","resolved":"boolean"},
+      {"type":"schedule","day":"future YYYY-MM-DD","first":"player ID","second":"player ID","metric":"runs | wickets | catches | sixes | fours"}
+    ]},
+    {"method":"GET","url":null,"backend":"http://localhost:4011/health","access":"backend only","purpose":"Database and cricket data readiness"}
+  ],
+  "external": [
+    {"method":"GET","url":"https://accounts.google.com/o/oauth2/v2/auth","purpose":"Google authorization"},
+    {"method":"POST","url":"https://oauth2.googleapis.com/token","purpose":"Server-side OAuth code exchange"},
+    {"method":"GET","url":"https://www.googleapis.com/oauth2/v1/certs","purpose":"Google ID token verification certificates for Node"},
+    {"method":"GET","url":"https://wa.me/?text={encodedChallenge}","purpose":"WhatsApp challenge link; image sharing and Instagram Stories use the native share sheet, not an API URL"},
+    {"url":"https://cricsheet.org/","purpose":"Data credit"},
+    {"url":"https://opendatacommons.org/licenses/by/1-0/","purpose":"Data licence"},
+    {"url":"https://www.wikidata.org/","purpose":"Data credit"}
+  ],
+  "publicAssets": {
+    "avatars":["avatars/tiger.webp","avatars/penguin.webp","avatars/fox.webp","avatars/panda.webp","avatars/koala.webp"],
+    "base":"http://localhost:3011/",
+    "images":["cabinet.webp","compare.webp","dusk.webp","grain.webp","grid.webp","ground.webp","pavilion.webp","red-ball.webp","ten.webp"],
+    "badgePattern":"http://localhost:3011/badges/{code}.webp",
+    "badgeCodes":["AFG","AUS","BAN","CSK","DC","DQ","ENG","GL","GT","IND","KKR","KTK","LSG","MI","NZ","PBKS","PWI","RCB","RPSG","RR","SA","SL","SRH","WI"]
+  }
+}

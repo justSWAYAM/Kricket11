@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas = ["app"]
+}
+
+model MysteryDay {
+  day String @id
+  scores Json
+  runs MysteryRun[]
+  @@schema("app")
+}
+
+model MysteryRun {
+  day String
+  puzzle MysteryDay @relation(fields:[day],references:[day],onDelete:Cascade,onUpdate:NoAction)
+  owner String
+  budget Int
+  guesses String[] @default([])
+  round Int @default(1)
+  @@id([day,owner])
+  @@schema("app")
+}
+
+model GridRoom {
+  seq BigInt @id @default(autoincrement())
+  id String @unique
+  host String
+  guest String?
+  password Bytes?
+  seconds Int
+  board Json
+  cells Json
+  moves Json @default("[null,null,null,null,null,null,null,null,null]")
+  revision Int @default(0)
+  deadline DateTime? @db.Timestamptz(6)
+  result String?
+  reason String?
+  created DateTime @default(now()) @db.Timestamptz(6)
+  expires DateTime @default(dbgenerated("(now() + '00:00:45'::interval)")) @db.Timestamptz(6)
+
+  @@index([expires], map: "grid_expiry")
+  @@map("grid_rooms")
+  @@schema("app")
+}
+
+model DailyPuzzle {
+  day DateTime @id @db.Date
+  snapshot String
+  catalogVersion String
+  metric String
+  firstId String
+  firstName String
+  firstValue Int
+  secondId String
+  secondName String
+  secondValue Int
+  createdAt DateTime @default(now())
+
+  @@schema("app")
+}
+
+model Account {
+  id String @id @default(uuid())
+  username String? @unique
+  password String?
+  googleId String? @unique
+  email String?
+  avatar String @default("tiger")
+  favoriteTeam String?
+  admin Boolean @default(false)
+  createdAt DateTime @default(now())
+  sessions Session[]
+  history Result[]
+  @@schema("app")
+}
+
+model Session {
+  digest String @id
+  accountId String
+  account Account @relation(fields:[accountId],references:[id],onDelete:Cascade)
+  expires DateTime
+  @@index([expires])
+  @@schema("app")
+}
+
+model Result {
+  accountId String
+  account Account @relation(fields:[accountId],references:[id],onDelete:Cascade)
+  key String
+  day String
+  game String
+  score Int
+  total Int
+  detail String
+  playedAt DateTime
+  @@id([accountId,key])
+  @@index([accountId,playedAt])
+  @@schema("app")
+}
+
+model Feedback {
+  id String @id @default(uuid())
+  game String
+  message String
+  resolved Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([resolved,createdAt])
+  @@schema("app")
+}
+
+model Setting {
+  key String @id
+  value String
+  editor String
+  updatedAt DateTime @updatedAt
+  @@schema("app")
+}

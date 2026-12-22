@@ -1,0 +1,112 @@
+name: cricket11-v2
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: cricket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cricket"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  seed:
+    image: postgres:18-alpine
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ./data:/snapshots:ro
+      - ./infrastructure/seed.sh:/seed.sh:ro
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: cricket
+      API_PASSWORD: ${API_PASSWORD:?Set API_PASSWORD in .env}
+    command: ["sh","/seed.sh"]
+  migrate:
+    image: cricket11-v2-api
+    pull_policy: never
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/cricket?schema=app
+    command: ["npm","run","migrate"]
+  api:
+    image: cricket11-v2-api
+    build:
+      context: .
+      dockerfile: infrastructure/node.Dockerfile
+      target: api
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment:
+      DATABASE_URL: postgresql://cricket_api:${API_PASSWORD}@db:5432/cricket
+      HOST: 0.0.0.0
+      GRID_EXTERNAL: "true"
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3011}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_ADMIN_EMAILS: ${GOOGLE_ADMIN_EMAILS:-}
+    ports: ["127.0.0.1:4011:4011"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4011/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/node.Dockerfile
+      target: web
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      API_ORIGIN: http://api:4011
+  grid:
+    image: cricket11-v2-api
+    pull_policy: never
+    command: ["node","apps/api/dist/grid-server.js"]
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql://cricket_api:${API_PASSWORD}@db:5432/cricket
+      API_ORIGIN: http://api:4011
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3011}
+    deploy:
+      replicas: 2
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4012/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  ingress:
+    image: nginx:1.28-alpine
+    depends_on:
+      web: {condition: service_started}
+      grid: {condition: service_healthy}
+    ports: ["127.0.0.1:3011:3011"]
+    volumes:
+      - ./infrastructure/nginx.conf:/etc/nginx/nginx.conf:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","nginx","-t"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+  pipeline:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: infrastructure/pipeline.Dockerfile
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      CRICKET_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/cricket
+    volumes:
+      - ./data:/work/data
+volumes:
+  pgdata:

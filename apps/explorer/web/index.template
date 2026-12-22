@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket11 · IPL and International Explorer</title>
+<style>/*styles.css*/</style>
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <strong class="brand"><span>◉</span> Cricket11 <small>2.0</small></strong>
+      <nav id="nav" aria-label="Sections"></nav>
+    </div>
+    <div class="hero">
+      <div><small id="coverage"></small><h1 id="title">IPL explorer</h1></div>
+      <div id="finder">
+        <input type="search" disabled id="search" autocomplete="off" placeholder="Search any player or ESPN ID" aria-label="Search players" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+        <div id="results" role="listbox" hidden></div>
+      </div>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <div class="filters" id="filters">
+    <select id="year" aria-label="Season"></select>
+    <select id="team" aria-label="Franchise"></select>
+    <select id="metric" aria-label="Rank players by"></select>
+    <button id="reset">Reset</button>
+  </div>
+  <main id="content"><p>Opening the local IPL dataset…</p></main>
+  <footer>Regular innings · Listed participants · Substitute fielding credits excluded · Historical team names grouped by franchise.
+    <br>Adapted from <a href="https://cricsheet.org/">Cricsheet</a> (<a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a>)
+    and <a href="https://www.wikidata.org/">Wikidata</a> (CC0). Dated career summaries adapted from
+    Wikipedia contributors (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), linked by revision.
+  </footer>
+</div>
+<script>
+"use strict";
+const data=/*DATA*/null;
+/*engine.js*/
+/*explorer.js*/
+/*international.js*/
+/*splits.js*/
+/*catalog.js*/
+/*games.js*/
+openPage('Players');
+input.disabled=false;
+</script>
+</html>

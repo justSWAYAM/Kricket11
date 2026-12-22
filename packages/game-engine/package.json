@@ -1,0 +1,6 @@
+{
+  "name": "@cricket/game-engine",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js"
+}

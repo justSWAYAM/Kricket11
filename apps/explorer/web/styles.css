@@ -1,0 +1,65 @@
+*{box-sizing:border-box}
+:root{--ink:#102d29;--green:#006d54;--lime:#cefa80;--line:#dae5df}
+body{margin:0;background:#f4f7f4;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+.wrap{max-width:1250px;padding:0 4%;margin:auto}
+header{background:radial-gradient(ellipse at 80% 150%,#136455,transparent 60%),#0b302c;color:white}
+.bar,.hero,.filters,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar,.hero{justify-content:space-between;padding:19px 0}
+.bar{border-bottom:1px solid #ffffff24}
+.brand{font-size:22px;letter-spacing:-1px}.brand span,header small{color:var(--lime)}
+small{font-size:11px;letter-spacing:1.3px;font-weight:700;text-transform:uppercase}
+nav{display:flex;gap:4px;overflow:auto;max-width:100%}
+nav button{border:none;background:transparent;color:#daeee7}
+nav button.active,nav button:hover{background:var(--lime);color:var(--ink)}
+.hero{padding:32px 0}
+h1,h2,h3{letter-spacing:-.045em;line-height:1.12;margin:0}
+h1{font-size:clamp(32px,4vw,50px);margin-top:6px}
+h2{font-size:23px;margin:26px 0 13px}
+h3{font-size:20px;margin:10px 0}
+input,select,button{font:inherit;padding:10px 14px;color:inherit;background:white;border:1px solid var(--line);border-radius:10px;max-width:100%}
+button{cursor:pointer;font-weight:600}
+button:hover,button.active{background:#e0f3ea}
+:focus-visible{outline:3px solid #47b79a;outline-offset:1px}
+#finder{position:relative;color:var(--ink);width:min(100%,450px)}
+#search{width:100%;padding:16px 20px;font-size:16px;border:none}
+#results{position:absolute;z-index:10;background:white;top:calc(100% + 6px);width:100%;box-shadow:0 10px 40px #001c1836;border-radius:12px;max-height:45vh;overflow:auto;padding:6px}
+#results button{display:flex;justify-content:space-between;text-align:left;align-items:center;gap:8px;width:100%;border:none}
+#results small{color:#426055;text-transform:none;letter-spacing:0;text-align:right}
+.filters{margin-top:22px}#reset{margin-left:auto}
+[hidden]{display:none!important}
+.tiles,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:18px 0}
+.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.card,.tile,.panel{background:white;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.card,.tile{padding:20px}
+.tile strong{display:block;font-size:29px;letter-spacing:-1px}
+.tile small,footer,p{color:#526c63}
+.panel{overflow:auto;max-height:66vh;margin-bottom:12px}
+table{border-collapse:separate;border-spacing:0;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:12px 14px;border-bottom:1px solid #e8efeb}
+th{position:sticky;top:0;background:#e0ece6;color:#35554b;font-size:12px;z-index:1}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0}
+th:first-child{z-index:2}td:first-child{background:white}
+td button,.plain{padding:0;border:0;background:none;color:var(--green)}
+tr:hover td,td button:hover{background:#eef9f3}
+.primary{color:white;background:var(--green);border:0}.primary:hover{background:#115746}
+.actions{margin:14px 0}
+.actions select{max-width:min(100%,310px)}
+.splits{border-top:3px solid var(--green);margin:22px 0;padding-top:12px}
+.splits h2{font-size:20px}
+.splits td:first-child{max-width:255px;white-space:normal;text-align:left}
+.splits td button{text-align:left}
+.splits .actions button.active{background:var(--ink);color:white}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:640px;text-align:center;align-items:center;margin:20px 0}
+.board button{min-height:82px;padding:5px;overflow-wrap:anywhere}
+.correct{background:var(--lime)}
+.choices{max-height:250px;overflow:auto}.choices button{margin:3px}
+footer{font-size:13px;padding:35px 0}a{color:var(--green)}
+@media(max-width:650px){
+  nav button{font-size:13px;padding:9px}
+  .hero{padding:20px 0}.bar{padding:12px 0}
+  #finder{width:100%}.filters{gap:6px}select,button{font-size:14px;padding:9px}
+  .tiles{grid-template-columns:1fr 1fr}.tile{padding:12px}
+  th,td{padding:10px;font-size:13px}td:first-child{max-width:155px;white-space:normal}
+  .splits td:first-child{max-width:145px}
+  #results{max-height:35vh}
+}

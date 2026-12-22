@@ -1,0 +1,136 @@
+kind,key,tier,label
+venue,c6e9ea3f,iconic,Lord's
+venue,291a7a33,iconic,Melbourne Cricket Ground
+venue,9e236baa,iconic,Wankhede Stadium
+venue,672f066b,iconic,Eden Gardens
+venue,351ac0b1,iconic,M Chinnaswamy Stadium
+venue,6b0a6071,iconic,Chepauk
+venue,dea6641b,iconic,Narendra Modi Stadium
+venue,ca92c7ab,iconic,Adelaide Oval
+venue,3198489d,iconic,Sydney Cricket Ground
+venue,89068030,iconic,The Gabba
+venue,b97da5c8,iconic,The Oval
+venue,7e0fa9a4,iconic,Headingley
+venue,fcc90eb2,iconic,Wanderers Stadium
+venue,a899c2b7,iconic,Newlands
+venue,2fa1bb17,iconic,Sharjah
+venue,4666efc5,iconic,Gaddafi Stadium
+venue,a167b335,iconic,Mirpur
+venue,d2a4ff70,iconic,Kensington Oval
+venue,63714fc3,iconic,Eden Park
+venue,146a8a08,iconic,R Premadasa Stadium
+venue,6b2f7c19,featured,Edgbaston
+venue,93304ba7,featured,Trent Bridge
+venue,2a20f4bc,featured,Old Trafford
+venue,1fdf4def,featured,WACA
+venue,ba1305a8,featured,Perth Stadium
+venue,a48e1e3a,featured,Dubai International
+venue,5094a793,featured,Hyderabad
+venue,a682fc55,featured,Dharamsala
+venue,eef26f35,featured,Arun Jaitley Stadium
+venue,5a985b66,featured,Sawai Mansingh Stadium
+venue,f4fe4119,featured,Mohali
+venue,586b8dfc,featured,Harare Sports Club
+venue,70795294,featured,Karachi
+venue,993ce27b,featured,Basin Reserve
+venue,25b64fb5,featured,Kingsmead
+venue,07159bf0,featured,DY Patil Stadium
+player,ba607b88,iconic,Virat Kohli
+player,4a8a2e3b,iconic,MS Dhoni
+player,d2c2b2d5,iconic,Sachin Tendulkar
+player,740742ef,iconic,Rohit Sharma
+player,c4487b84,iconic,AB de Villiers
+player,db584dad,iconic,Chris Gayle
+player,462411b3,iconic,Jasprit Bumrah
+player,fe93fd9d,iconic,Ravindra Jadeja
+player,1c914163,iconic,Yuvraj Singh
+player,1dc12ab9,iconic,Suresh Raina
+player,dcce6f09,iconic,David Warner
+player,0184dc35,iconic,Rahul Dravid
+player,8ba8195d,iconic,Virender Sehwag
+player,bb18be76,iconic,Shane Warne
+player,4ba44e19,iconic,Muttiah Muralitharan
+player,a12e1d51,iconic,Lasith Malinga
+player,5f547c8b,iconic,Rashid Khan
+player,30a45b23,iconic,Steve Smith
+player,d027ba9f,iconic,Kane Williamson
+player,a343262c,iconic,Joe Root
+player,8a75e999,iconic,Babar Azam
+player,e087956b,iconic,Ben Stokes
+player,7d415ea5,iconic,Ricky Ponting
+player,6b71e6cf,iconic,Kumar Sangakkara
+player,d5403021,iconic,Brian Lara
+player,d12143bf,iconic,James Anderson
+player,86dc8f2e,iconic,Jacques Kallis
+player,7dc35884,iconic,Shakib Al Hasan
+player,2b6e6dec,iconic,Adam Gilchrist
+player,495d42a5,iconic,Ravichandran Ashwin
+player,bb345e0b,featured,Gautam Gambhir
+player,b17e2f24,featured,KL Rahul
+player,271f83cd,featured,Suryakumar Yadav
+player,b4b99816,featured,Shubman Gill
+player,919a3be2,featured,Rishabh Pant
+player,dbe50b21,featured,Hardik Pandya
+player,6c19c6e5,featured,Yashasvi Jaiswal
+player,9d430b40,featured,Sunil Narine
+player,bbd41817,featured,Andre Russell
+player,87e562a9,featured,Dwayne Bravo
+player,a757b0d8,featured,Kieron Pollard
+player,4329fbb5,featured,Shane Watson
+player,99b75528,featured,Jos Buttler
+player,3355b542,featured,Faf du Plessis
+player,b8a55852,featured,Brendon McCullum
+player,0a476045,featured,Shikhar Dhawan
+player,57ee1fde,featured,Yuzvendra Chahal
+player,2e81a32d,featured,Bhuvneshwar Kumar
+player,ded9240e,featured,Pat Cummins
+player,3fb19989,featured,Mitchell Starc
+player,12b610c2,featured,Travis Head
+player,e62dd25d,featured,Kagiso Rabada
+player,45a7e761,featured,Shaheen Shah Afridi
+player,a818c1be,featured,Trent Boult
+player,0c2730df,featured,Anil Kumble
+franchise,MI,iconic,Mumbai Indians
+franchise,CSK,iconic,Chennai Super Kings
+franchise,RCB,iconic,Royal Challengers Bengaluru
+franchise,KKR,iconic,Kolkata Knight Riders
+franchise,RR,featured,Rajasthan Royals
+franchise,SRH,featured,Sunrisers Hyderabad
+franchise,PBKS,featured,Punjab Kings
+franchise,DC,featured,Delhi Capitals
+franchise,GT,featured,Gujarat Titans
+franchise,LSG,featured,Lucknow Super Giants
+team,India,iconic,India
+team,Australia,iconic,Australia
+team,England,iconic,England
+team,Pakistan,iconic,Pakistan
+team,West Indies,iconic,West Indies
+team,South Africa,featured,South Africa
+team,New Zealand,featured,New Zealand
+team,Sri Lanka,featured,Sri Lanka
+team,Bangladesh,featured,Bangladesh
+team,Zimbabwe,featured,Zimbabwe
+season,2008,iconic,Inaugural IPL
+season,2016,iconic,Kohli's 973-run season
+season,2019,featured,Mumbai's one-run final
+season,2023,featured,Chennai's fifth title
+season,2025,iconic,RCB's first title
+ipl_match,335982,iconic,McCullum's opening-night 158*
+ipl_match,336040,iconic,Rajasthan win the inaugural final
+ipl_match,981019,iconic,Hyderabad beat Bangalore in the final
+ipl_match,1082650,featured,Mumbai edge Pune by one run
+ipl_match,1181768,iconic,Mumbai beat Chennai by one run
+ipl_match,1370353,iconic,Jadeja finishes the 2023 final
+ipl_match,1473511,iconic,RCB lift their first trophy
+international_match,433606,iconic,India win the 2011 World Cup
+international_match,1144530,iconic,The Lord's World Cup tie
+international_match,287879,iconic,Inaugural T20 World Cup final
+international_match,1415755,iconic,India vs South Africa in Barbados
+international_match,1152848,iconic,Stokes at Headingley
+international_match,1223872,iconic,India breach the Gabba
+international_match,1298150,iconic,Kohli at the MCG
+international_match,951373,iconic,Brathwaite's four sixes
+international_match,1384439,iconic,Australia win in Ahmedabad
+international_match,215010,featured,Edgbaston two-run Ashes Test
+international_match,754737,featured,Kohli's twin hundreds in Adelaide
+international_match,1449769,featured,South Africa lift the Test mace

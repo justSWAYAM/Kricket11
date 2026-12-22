@@ -1,0 +1,14 @@
+.venv/
+.pgdata/
+data/
+__pycache__/
+.DS_Store
+IPL Explorer.html
+node_modules/
+.next/
+next-env.d.ts
+dist/
+*.tsbuildinfo
+.env
+.env.local
+.github/modernize/.runtime/

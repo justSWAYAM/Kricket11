@@ -1,0 +1,49 @@
+name: cricket11-grid-capacity
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: load-only
+    volumes:
+      - ./grid-capacity.sql:/docker-entrypoint-initdb.d/01.sql:ro
+      - ../database/prisma/migrations/202612220003_grid_rooms/migration.sql:/docker-entrypoint-initdb.d/02.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 20
+  web:
+    image: nginx:1.28-alpine
+    volumes:
+      - ${GRID_CATALOG:?Set GRID_CATALOG to an absolute path to a games snapshot}:/usr/share/nginx/html/games:ro
+  grid:
+    image: cricket11-v2-api
+    pull_policy: never
+    command: ["node","apps/api/dist/grid-server.js"]
+    environment:
+      DATABASE_URL: postgresql://cricket_api:load-only@db:5432/postgres
+      API_ORIGIN: http://web
+      WEB_ORIGIN: http://127.0.0.1:13011
+    depends_on:
+      db: {condition: service_healthy}
+      web: {condition: service_started}
+    deploy: {replicas: 2}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4012/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+  ingress:
+    image: nginx:1.28-alpine
+    ports: ["127.0.0.1:13011:3011"]
+    volumes:
+      - ../infrastructure/nginx.conf:/tmp/production.conf:ro
+    # A single load generator shares an IP. Change only the isolated test limits.
+    command:
+      - sh
+      - -ec
+      - |
+        sed -e 's/grid_clients 64;/grid_clients 2100;/' -e 's/rate=10r\/s/rate=500r\/s/' -e 's/burst=30 /burst=200 /' /tmp/production.conf > /etc/nginx/nginx.conf
+        exec nginx -g 'daemon off;'
+    depends_on:
+      grid: {condition: service_healthy}
