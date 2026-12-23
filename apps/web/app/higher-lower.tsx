@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
-import {ArrowDown,ArrowUp,Check,Flame,Trophy,X} from "lucide-react";
+import {ArrowDown,ArrowUp,Flame,Trophy,X} from "lucide-react";
+import {SuccessMark} from "./marks";
 import {ShareRun} from "./share-run";
 import {drawComparison,type Comparison,type Pack} from "@cricket/game-engine";
 import {bestRun,useFinish,useProgress} from "./progress";
@@ -127,7 +128,7 @@ export function HigherLower({pack,index,daily}:{pack:Pack;index:Index;daily:bool
           </>}
         </div>
       </article>
-      <span className="versus" aria-hidden="true">{phase==="ask"?"VS":over?<X/>:<Check/>}</span>
+      <span className="versus" aria-hidden="true">{phase==="ask"?"VS":over?<X/>:<SuccessMark size={40}/>}</span>
     </div>
     {won&&<p role="status">Five in a row! Daily goal complete.</p>}
     {over&&<div className="answers">

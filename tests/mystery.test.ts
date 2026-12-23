@@ -1,18 +1,39 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {dailyWins,mysteryOverlap,mysteryScore} from "@cricket/game-engine";
+import {readFileSync} from "node:fs";
+import {dailyWins,mysteryScore,type MysteryProfile} from "@cricket/game-engine";
 
-test("only the hidden player earns 100; shared squad, role and country make close guesses",()=>{
-  const target={id:"a",team:"MI",teams:["MI"],squads:["MI:2024"],country:"India",role:"Batter",birth:1996,debut:2019,last:2024,matches:85};
-  const close={...target,id:"b"};
-  const distant={id:"c",team:"CSK",teams:["CSK"],squads:["CSK:2008"],country:"Australia",role:"Bowler",birth:1975,debut:2008,last:2008,matches:5};
-  assert.equal(mysteryScore(mysteryOverlap(target,target)),100);
-  assert.equal(mysteryScore(mysteryOverlap(target,close)),99);
-  assert.equal(mysteryScore(mysteryOverlap(target,distant)),-52);
-  const teammate={...close,role:"Bowler",birth:1998};
-  assert.ok(mysteryScore(mysteryOverlap(target,teammate))>=80);
-  assert.ok(mysteryOverlap(target,teammate)>mysteryOverlap(target,{...teammate,squads:["MI:2023"]}));
-  assert.equal(mysteryOverlap(target,teammate),mysteryOverlap(teammate,target));
+test("Mystery compares only nationality, known current contracts, role and match count",()=>{
+  const target:MysteryProfile={id:"a",team:"MI",country:"India",role:"Pacer",matches:120};
+  const guess={...target,id:"b",birth:1950,teams:["CSK"],debut:1995};
+  const score=(changes:Partial<MysteryProfile>)=>mysteryScore(target,{...guess,...changes});
+  assert.equal(mysteryScore(target,target),100);
+  assert.equal(score({}),99);
+  assert.equal(score({country:"Australia",team:"CSK",role:"Batsman",matches:10}),-52);
+  assert.ok(score({team:"CSK"})<score({}));
+  assert.ok(score({country:"Australia"})<score({}));
+  assert.ok(score({matches:119})>score({matches:60}));
+  assert.ok(score({})>score({role:"Spinner"}));
+  assert.ok(score({role:"Spinner"})>score({role:"Batsman"}));
+  const retired:MysteryProfile={...target,team:null,role:"Bowling all-rounder"};
+  const batting:MysteryProfile={...guess,role:"Batting all-rounder"};
+  assert.equal(mysteryScore(retired,batting),mysteryScore(retired,{...batting,team:null}));
+  assert.ok(mysteryScore(retired,batting)>mysteryScore(retired,guess));
+  assert.ok(mysteryScore(retired,batting)<mysteryScore(retired,{...batting,role:retired.role}));
+});
+
+test("current and legacy player catalog uses five subroles and no retired team",()=>{
+  const catalog=JSON.parse(readFileSync(new URL("../database/editorial/mystery-players.json",import.meta.url),"utf8"));
+  for(const p of Object.values(catalog) as MysteryProfile[]){
+    assert.ok(p.country);
+    assert.ok(["Batsman","Spinner","Pacer","Batting all-rounder","Bowling all-rounder"].includes(p.role));
+  }
+  assert.equal(catalog.ba607b88.team,"RCB");
+  assert.equal(catalog["4a8a2e3b"].role,"Batsman");
+  assert.equal(catalog.bb18be76.role,"Spinner");
+  assert.equal(catalog.bb18be76.team,null);
+  assert.equal(catalog["91a4a398"].role,"Pacer");
+  assert.equal(catalog["8abdf100"].country,"USA");
 });
 
 test("daily progress requires distinct wins on the same edition",()=>{

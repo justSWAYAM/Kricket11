@@ -36,6 +36,7 @@ with sync_playwright() as p:
       Array.from({length:120},(_,key)=>({game:'Grid',score:7,total:9,key:String(key),
       day:'2026-01-01',playedAt:'2026-01-01T12:00:00Z'}))))""")
     profile.goto(os.getenv("WEB_URL","http://localhost:3011")+"/#Profile")
+    profile.get_by_role("radio",name="Results",exact=True).click()
     profile.wait_for_selector("ol li")
     profile.mouse.wheel(0,760)
     profile.wait_for_function("scrollY>690",timeout=3000)

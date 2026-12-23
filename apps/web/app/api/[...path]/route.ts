@@ -8,6 +8,8 @@ async function proxy(req:NextRequest) {
   }
   const origin=process.env.API_ORIGIN || "http://127.0.0.1:4011";
   const headers=new Headers();
+  if(process.env.TRUST_INGRESS==="true"&&req.headers.has("x-real-ip"))
+    headers.set("x-forwarded-for",req.headers.get("x-real-ip")!);
   if(path==="/games")headers.set("if-none-match",req.headers.get("if-none-match")||"");
   else headers.set("cookie",req.headers.get("cookie")||"");
   if(req.method==="POST"){
@@ -24,6 +26,9 @@ async function proxy(req:NextRequest) {
       cache:"no-store"
     });
     const out=new Headers({"content-type":"application/json","cache-control":"private, no-store"});
+    for(const key of ["retry-after","x-ratelimit-limit","x-ratelimit-remaining","x-ratelimit-reset"]){
+      if(upstream.headers.has(key))out.set(key,upstream.headers.get(key)!);
+    }
     for(const value of upstream.headers.getSetCookie())out.append("set-cookie",value);
     if(upstream.headers.has("location"))out.set("location",upstream.headers.get("location")!);
     if(path==="/games"&&upstream.headers.has("etag")){

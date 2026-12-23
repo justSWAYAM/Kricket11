@@ -10,6 +10,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 FROM dependencies AS api
 COPY database/editorial/grid-nations.json database/editorial/
+COPY database/editorial/mystery-players.json database/editorial/
 COPY database/prisma database/prisma
 COPY prisma.config.ts .
 COPY packages packages

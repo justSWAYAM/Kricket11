@@ -48,15 +48,24 @@ snapshot exchange, not the database volume.
 
 ## Landing page
 
-The Three.js camera travels from the entry tunnel to the outfield and rises
-over the wicket on scroll. Drag the floating ball or tap it to strike.
+The stadium and cricket ball share one Three.js worker. The title and
+controls are available immediately. Once the sky and first live frame are
+ready, the doors slide apart and the same camera travels through the tunnel,
+settles above the pitch and rises over the wicket on scroll. Reduced motion
+starts at the resting camera position. Drag the floating ball or tap it to strike.
+
+The `stadium-wide`, `stadium-square` and `stadium-tall` WebPs are fallback
+views only, used if worker rendering is unavailable, stalls or loses its
+context. `stadium-ribbon.webp` is the 4096 × 96 strip of 19 badges in
+rotation order. Refresh these assets if the framing or badge lineup changes.
 `tools/dusk.py` makes the sky.
 The badges in `public/badges` are reduced copies of the original Cloudinary
 images listed in the engine, so practice does not depend on the external CDN.
 In Grid you can pick a square first or search directly. Up/down moves through
 suggestions, Enter submits, arrows move among eligible cells, and Esc cancels.
 Reduced motion skips continuous ball and team
-rotation and Lenis smoothing. Without WebGL the ball uses a local still.
+rotation, the tunnel opening and Lenis smoothing. Without worker WebGL the
+stadium and ball use local stills.
 The stadium ribbon cycles through 10 IPL franchises and 9 international sides.
 Grid uses random Easy boards and five daily Hard boards. Settings and the
 countdown sit left of the board, with search below and round controls on the right.
@@ -69,6 +78,10 @@ in `apps/web/app/cabinet.ts` with OffscreenCanvas. Browsers without worker
 WebGL use the local still. Lenis handles wheel scrolling across routes;
 touch, nested controls and reduced motion use native behaviour. Compare
 frame intervals on the same machine with `.venv/bin/python tools/scroll_profile.py`.
+Run `.venv/bin/python tools/landing_profile.py` for three cold starts with
+4× CPU throttling. It samples title opacity, the first live frame, camera arrival,
+main-thread time over 50 ms per long task and worst animation-frame gap in
+the first six seconds. These are local diagnostics, not field Web Vitals.
 
 ### Higher or Lower
 
@@ -156,20 +169,27 @@ The OAuth unit test mocks the provider; verify actual consent in a browser.
 
 ### Admin
 
-`GOOGLE_ADMIN_EMAILS` is an optional comma-separated allowlist for verified
-Google addresses. For a local username, register first, then grant admin
-from this project's terminal, replacing `your_username`:
+Open Admin from the header after signing in, or directly at `/#Admin` while
+signed in. `GOOGLE_ADMIN_EMAILS` is an optional comma-separated allowlist for
+verified Google addresses. For a local username, register first, then grant
+admin from this project's terminal, replacing `your_username`:
 
 ```sh
 docker compose exec db psql -U postgres -d cricket -c \
   "UPDATE app.\"Account\" SET admin=true WHERE username='your_username' RETURNING username"
 ```
 
-Reload to see Admin. Set `admin=false` to revoke. Admins can pause games,
-change Top 10's rotating metric, add a search alias per player
-and resolve feedback. Settings affect newly loaded
-packs. Existing offline tabs keep their downloaded edition. Admin changes
-refresh the current API process cache; the Compose setup runs one replica.
+Reload to see Admin. Set `admin=false` to revoke. The API database role has
+column-level grants and a trigger (`account_admin_guard`) that rejects
+`admin=true` inserts, so application users cannot promote themselves. The
+panel shows account, player, open-room and daily Mystery Player counts; pauses
+Grid, Online Grid, Top 10, Higher or Lower, Mystery Player or Daily; changes
+Top 10's rotating metric; manages search aliases; and resolves feedback.
+Pausing Daily also pauses Mystery Player. Pausing Online Grid blocks new room
+admissions while paired games can finish. Admin actions are logged by account
+ID and subject to a 30/minute limit. Settings affect newly loaded packs;
+existing offline tabs keep their downloaded edition. Admin changes refresh the
+current API process cache; the Compose setup runs one API replica.
 
 ## Live game data
 
@@ -179,21 +199,32 @@ Higher or Lower calls. Either difficulty counts, and equivalent completed
 practice runs count. Each game contributes at most once to the checklist,
 computed from the current edition's results in history.
 
-**Mystery Player** uses one daily target with 50+ IPL appearances and known
-birth year and country. `GET /api/mystery` restores a run; `POST /api/mystery`
-scores a single player ID. Only submitted scores are returned. The first guess
+**Mystery Player** uses one daily target with 50+ IPL appearances and a
+player profile. `GET /api/mystery` restores a run; `POST /api/mystery`
+scores a single player ID. Each guess gets four comparison clues, including
+the direction of the match-count difference. The API reveals the target only
+after a correct guess or when the round runs out of guesses. The first guess
 locks the limit (10, 20 or 100). After exhausting the limit, players can retry
 the same target. The server serializes guesses per user and day, records an
 account win once, and identifies guests by an HTTP-only cookie. Yesterday's
 edition is kept to avoid consecutive identical targets. Older runs are removed
 when a new puzzle is published; recorded wins stay in history.
 
-All players are in the IPL, so team-season overlap replaces league matching.
-The scoring model uses last recorded franchise, prior franchises, shared
-squad seasons, playing era, experience, birth year, national side (with a
-profile fallback), and estimated role. A recorded stumping indicates a keeper;
-otherwise the model estimates role from balls bowled and faced per match.
-Only an exact ID earns 100. See `packages/game-engine/mystery.js`.
+The four inputs are cricket nationality (40), current IPL team (30), playing
+role (55, or 30 for the other subtype within a role), and career IPL match
+count (26 down to zero over a 100-match difference). When either current team
+is unknown the other three weights are normalized to the full range. Only the
+correct player scores 100. See `packages/game-engine/mystery.js`.
+
+`database/editorial/mystery-players.json` is keyed by Cricsheet ID. It adapts
+[iplt20players.com, IPL auction dataset v1, 16 Dec 2026](https://github.com/iplt20players/ipl-auction-dataset/tree/2aaa8e8a7bc3f4fba7f4c1851ec00512349bbb9a)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Join `players.csv`
+to `player_seasons.csv` by player_id for the 2027 contracts, excluding retired
+and withdrawn records. Refresh this snapshot after roster changes. Wicketkeepers
+are grouped with batsmen, bowlers use `bowling_kind`, and all-rounders use
+their batting/bowling specialization. Older players have editorial roles and
+nationalities from Grid and profile data, with national-side corrections for
+players who switched teams. No past franchise is substituted for a missing one.
 Run `.venv/bin/python tests/daily_challenge.py` against the local Compose
 stack for a four-game mobile browser walkthrough.
 
@@ -216,6 +247,75 @@ per franchise across the eight legacy teams; a qualifying stint and the
 requested franchise can differ. A four-wicket haul here means exactly four.
 The game engine checks that each generated board has a distinct-player solution.
 Daily Top 10 uses all-time and season tables with 16 and 24 attempts respectively.
+
+## Security, monitoring and deployment
+
+`docs/urls.json` is the complete HTTP, WebSocket, asset and monitoring
+inventory with access rules and limits. Only the ingress publishes a public
+port (`127.0.0.1:3011` locally); API, Grid, database and monitoring stay on
+Docker networks or loopback.
+
+- **Hosting and embedding:** the ingress returns 421 unless `Host` exactly
+  matches the host derived from `WEB_ORIGIN`. WebSocket upgrades must match
+  that origin, and browser POSTs require JSON plus a matching `Origin` over
+  HTTPS. No CORS headers are returned. CSP `frame-ancestors 'none'` and
+  `X-Frame-Options: DENY` block framing; `Cross-Origin-Resource-Policy:
+  same-origin` blocks other sites from embedding images, fonts and workers.
+  Cross-site subresource requests are rejected at the ingress. Public static
+  files can still be copied by anyone who can view them; these controls stop
+  framing, hotlinking and API/account use from another domain, not a
+  determined static clone.
+- **Abuse limits:** NGINX limits per client IP for the site (40r/s, burst 120,
+  48 connections), API (12r/s, burst 40), auth (20r/m, burst 12) and
+  WebSocket upgrades (10r/s, burst 30, 64 connections). Fastify applies a
+  240/minute global API limit plus route limits: auth/profile/Google 20/m,
+  sync 30/m, Mystery guesses 120/m, feedback 5/m and admin actions 30/m.
+  Bodies are capped at 32 KiB with request timeouts; database queries time out
+  at 3–7 seconds.
+- **WebSockets:** `/grid-live` caps payloads at 1 KiB, disables compression,
+  rejects binary and invalid messages, allows 30 messages/10s per socket,
+  limits ping/pong controls, runs a heartbeat, bounds outbound buffering,
+  limits password hashing concurrency and caps each gateway at 5,000 sockets.
+  The Grid gateway trusts only the single ingress hop for client IP limits.
+- **Accounts:** passwords use salted scrypt, sessions store only SHA-256
+  digests in httpOnly SameSite=Lax `/api` cookies (Secure over HTTPS), and
+  Google OAuth uses PKCE, state and nonce with verified email checks. Login and
+  sync validate ownership against the session rather than trusting body IDs.
+- **Headers:** CSP uses a per-request nonce in production with
+  `frame-ancestors 'none'`; ingress adds X-Frame-Options, nosniff, referrer,
+  CORP/COOP, permissions policy and HSTS, hides Next server headers, and
+  disables error-detail leakage while logging server failures.
+
+Start Prometheus and Grafana alongside the stack:
+
+```sh
+docker compose -f compose.yaml -f compose.monitoring.yaml up -d --build --wait
+```
+
+Prometheus scrapes `api:4011/metrics` and every Grid replica through Docker
+DNS; Grafana loads the provisioned **Cricket11 · Operations** dashboard and
+alerts. Both UIs bind to localhost only: Prometheus at
+http://127.0.0.1:9090 and Grafana at http://127.0.0.1:3012 (user `admin`,
+password from `GRAFANA_PASSWORD_FILE`, default
+`~/.config/cricket11/grafana-password`). Anonymous access and signup are off.
+`/metrics` endpoints must remain on the private network; never proxy them
+publicly.
+
+For a production host, create `.env` from `.env.example` with random
+`POSTGRES_PASSWORD` and `API_PASSWORD`, the real `WEB_ORIGIN` (no trailing
+slash, e.g. `https://cricket11.example`), optional Google credentials and an
+absolute `GRAFANA_PASSWORD_FILE` outside the repository. Put TLS and DDoS
+protection in front—Caddy/Nginx/ALB or Cloudflare Tunnel—forwarding the
+original `Host` to `127.0.0.1:3011`. If the TLS proxy is on another private
+address, mount a file under `/etc/nginx/realip.d/` with only that trusted
+address (`set_real_ip_from <proxy-ip>; real_ip_header X-Forwarded-For;
+real_ip_recursive on;`) so limits still see the real client IP. Never trust
+headers from the public internet. Keep ports 4011, 9090 and 3012 private
+(remove the API loopback publish in production if unused), expose only 80/443
+and SSH, run `docker compose -f compose.yaml -f compose.monitoring.yaml up -d
+--build --wait`, create an operator admin via SQL or `GOOGLE_ADMIN_EMAILS`, and
+back up with `pg_dump` before launch. Verify `/`, `/api/me`, a WebSocket room
+and the Grafana dashboard after DNS/TLS changes.
 
 ## Ownership
 

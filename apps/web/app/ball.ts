@@ -48,7 +48,7 @@ void main(){
 }`;
 
 function stamp(){
-  const canvas=document.createElement("canvas");canvas.width=canvas.height=512;
+  const canvas=new OffscreenCanvas(512,512);
   const ink=canvas.getContext("2d")!;
   ink.fillStyle=ink.strokeStyle="white";ink.textAlign="center";
   ink.lineWidth=5;
@@ -66,14 +66,20 @@ function stamp(){
     }
     ink.restore();
   }
-  return new T.CanvasTexture(canvas);
+  const map=new T.CanvasTexture(canvas);
+  map.onUpdate=()=>{canvas.width=canvas.height=1};
+  return map;
 }
 
-export async function mountBall(canvas:HTMLCanvasElement,motion:{yaw:number;tilt:number;power:number}){
-  const grain=await new T.TextureLoader().loadAsync("/grain.webp");
-  if(!canvas.isConnected){grain.dispose();return}
+export type BallView={yaw:number;tilt:number;hits:number;size:number;visible:boolean;reduced:boolean};
+export async function mountBall(canvas:OffscreenCanvas){
+  const response=await fetch("/grain.webp");
+  const bitmap=await createImageBitmap(await response.blob(),{imageOrientation:"flipY"});
+  const grain=new T.Texture(bitmap);grain.needsUpdate=true;
+  grain.onUpdate=()=>bitmap.close();
   grain.wrapS=grain.wrapT=T.RepeatWrapping;
-  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"high-performance"});
+  canvas.addEventListener("webglcontextlost",()=>self.postMessage("still"));
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
   const camera=new T.OrthographicCamera(-1.17,1.17,1.17,-1.17,.1,12);
   camera.position.z=5;
   const scene=new T.Scene(),ball=new T.Group(),crest=stamp();
@@ -119,57 +125,44 @@ export async function mountBall(canvas:HTMLCanvasElement,motion:{yaw:number;tilt
     angle:Math.random()*Math.PI*2,speed:.5+Math.random()*.7,scale:Math.random()+.4
   }));
   const chip=new T.Object3D();
-  const stage=canvas.closest<HTMLElement>(".stage")!;
-  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let frame=0,visible=true,time=0,prev=0,last="",yaw=0,tilt=0;
+  await renderer.compileAsync(scene,camera);
+  let motion:BallView;
+  let frame=0,time=0,prev=0,yaw=0,tilt=0,power=0,hits=0,ready=false;
   const render=(now:number)=>{
-    if(!visible||document.hidden||stage.inert)return;
+    frame=0;
+    if(!motion.visible)return;
+    if(canvas.width!==motion.size)renderer.setSize(motion.size,motion.size,false);
     const dt=Math.min(.05,(now-prev)/1000);
-    if(now-prev<32&&!motion.power&&!reduced.matches&&Math.abs(motion.yaw-yaw)+Math.abs(motion.tilt-tilt)<.01){frame=requestAnimationFrame(render);return}
+    if(now-prev<32&&!power&&!motion.reduced&&Math.abs(motion.yaw-yaw)+Math.abs(motion.tilt-tilt)<.01){frame=requestAnimationFrame(render);return}
     prev=now;
-    if(!reduced.matches)time+=dt;
-    const ease=reduced.matches?1:1-Math.exp(-dt*13);
+    if(!motion.reduced)time+=dt;
+    const ease=motion.reduced?1:1-Math.exp(-dt*13);
     yaw+=(motion.yaw-yaw)*ease;tilt+=(motion.tilt-tilt)*ease;
-    motion.power=Math.max(0,motion.power-dt*1.7);
-    const hit=reduced.matches?0:Math.sin(motion.power*Math.PI);
+    power=Math.max(0,power-dt*1.7);
+    const hit=motion.reduced?0:Math.sin(power*Math.PI);
     ball.rotation.set(-.23+.09*Math.sin(time*.51)+tilt+.38*Math.sin(yaw),.15*Math.sin(time*.4)+yaw,
       .82+.055*Math.cos(time*.36)+hit*.11,"ZXY");
     ball.position.y=.025*Math.sin(time*1.07)+hit*.057;
     ball.scale.setScalar(1-hit*.08);
     debris.visible=hit>0;
     if(debris.visible){
-      debris.material.opacity=motion.power*.86;
+      debris.material.opacity=power*.86;
       chips.forEach(({angle,speed,scale},i)=>{
-        const distance=.35+(1-motion.power**3)*speed;
+        const distance=.35+(1-power**3)*speed;
         chip.rotation.z=angle-Math.PI/2;
-        chip.position.set(Math.cos(angle)*distance,Math.sin(angle)*distance-.16*(1-motion.power)**2,1.2);
+        chip.position.set(Math.cos(angle)*distance,Math.sin(angle)*distance-.16*(1-power)**2,1.2);
         chip.scale.setScalar(scale*hit);
         chip.updateMatrix();debris.setMatrixAt(i,chip.matrix);
       });
       debris.instanceMatrix.needsUpdate=true;
     }
-    const state=[time,yaw,tilt,hit].join(":");
-    if(last!==state){renderer.render(scene,camera);last=state}
-    if(!reduced.matches||motion.power>0)frame=requestAnimationFrame(render);
+    renderer.render(scene,camera);
+    if(!ready){ready=true;self.postMessage("ball")}
+    if(!motion.reduced)frame=requestAnimationFrame(render);
   };
-  function wake(){cancelAnimationFrame(frame);frame=requestAnimationFrame(render)}
-  function resize(){
-    const size=Math.min(1280,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,2)));
-    renderer.setSize(size,size,false);last="";wake();
-  }
-  const resizeObserver=new ResizeObserver(resize);resizeObserver.observe(canvas);
-  const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;wake()});
-  observer.observe(canvas);
-  document.addEventListener("visibilitychange",wake);
-  reduced.addEventListener("change",wake);
-  canvas.addEventListener("spin",wake);
-  resize();
-  return ()=>{
-    cancelAnimationFrame(frame);observer.disconnect();resizeObserver.disconnect();
-    canvas.removeEventListener("spin",wake);
-    reduced.removeEventListener("change",wake);document.removeEventListener("visibilitychange",wake);
-    ball.traverse(obj=>{if(obj instanceof T.Mesh)obj.geometry.dispose()});
-    debris.dispose();debris.material.dispose();debris.geometry.dispose();
-    seams.dispose();surface.dispose();thread.dispose();cord.dispose();grain.dispose();crest.dispose();renderer.dispose();
+  return (next:BallView)=>{
+    motion=next;
+    if(next.hits!==hits){hits=next.hits;power=1}
+    if(next.visible&&!frame)frame=requestAnimationFrame(render);
   };
 }

@@ -25,22 +25,30 @@ with sync_playwright() as pw:
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     enter("Mystery Player")
     page.get_by_role("radio", name="10", exact=True).click()
-    # Read the local test answer out of band; browsers only get scores for submitted IDs.
+    # Read the answer out of band to exercise a full losing round.
     target = subprocess.check_output(["docker","compose","exec","-T","db","psql","-U","postgres","-d","cricket","-Atc",
         f"""SELECT key FROM app."MysteryDay",jsonb_each_text(scores) WHERE day='{pack["day"]}' AND value='100'"""],text=True).strip()
     assert target in players
     other = [pid for pid in players if pid != target]
     pick(other[0])
     expect(page.locator(".guessList li")).to_have_count(1)
+    assert "answer" not in page.request.get(origin+"/api/mystery").json()
+    expect(page.locator(".guessList [data-clue]")).to_have_count(4)
     page.reload()
     expect(page.locator(".guessList li")).to_have_count(1)
     for n, pid in enumerate(other[1:10], 2):
         pick(pid)
         expect(page.locator(".guessList li")).to_have_count(n)
+    expect(page.locator(".mysteryAnswer h2")).to_have_text(players[target]["name"])
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.reload()
+    expect(page.locator(".mysteryAnswer h2")).to_have_text(players[target]["name"])
     page.get_by_role("button", name="Try again").click()
+    expect(page.locator(".mysteryAnswer")).to_have_count(0)
     page.get_by_role("radio", name="100", exact=True).click()
     pick(target)
     expect(page.locator(".guessList b")).to_have_text("100")
+    expect(page.locator(".mysteryAnswer h2")).to_have_text(players[target]["name"])
     back(1)
     enter("Cricket Grid")
     labels = page.locator(".grid td button").evaluate_all("buttons=>buttons.map(b=>b.ariaLabel.split(' × '))")

@@ -77,4 +77,5 @@ Image.fromarray(color.clip(0,255).astype('uint8')).save(dest/"ground.webp",quali
 
 w=h=1024
 leather=sum(noise(i,i)*v for i,v in [(16,6),(64,8),(240,16),(512,30),(1024,18)])
-Image.fromarray((128+leather).clip(0,255).astype('uint8')).save(dest/"grain.webp",quality=77)
+# The floating ball's drawing buffer is at most 250px wide.
+Image.fromarray((128+leather).clip(0,255).astype('uint8')).resize((512,512),Image.Resampling.BOX).save(dest/"grain.webp",quality=77)

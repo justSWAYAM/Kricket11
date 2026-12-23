@@ -36,6 +36,7 @@ services:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-local-postgres}@db:5432/cricket?schema=app
     command: ["npm","run","migrate"]
   api:
+    restart: unless-stopped
     image: cricket11-v2-api
     build:
       context: .
@@ -47,6 +48,7 @@ services:
       DATABASE_URL: &api_url postgresql://cricket_api:${API_PASSWORD:-local-api}@db:5432/cricket
       HOST: 0.0.0.0
       GRID_EXTERNAL: "true"
+      TRUST_INGRESS: "true"
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3011}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
@@ -58,6 +60,7 @@ services:
       timeout: 4s
       retries: 12
   web:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: infrastructure/node.Dockerfile
@@ -66,6 +69,8 @@ services:
       api: {condition: service_healthy}
     environment:
       API_ORIGIN: http://api:4011
+      TRUST_INGRESS: "true"
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3011}
   grid:
     image: cricket11-v2-api
     pull_policy: never
@@ -76,6 +81,7 @@ services:
       DATABASE_URL: *api_url
       API_ORIGIN: http://api:4011
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3011}
+      TRUST_INGRESS: "true"
     deploy:
       replicas: 2
     restart: unless-stopped
@@ -90,8 +96,17 @@ services:
       web: {condition: service_started}
       grid: {condition: service_healthy}
     ports: ["127.0.0.1:3011:3011"]
+    environment:
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3011}
+    command:
+      - sh
+      - -ec
+      - |
+        export PUBLIC_HOST="$(printf '%s' "$$WEB_ORIGIN" | sed -E 's#^[a-zA-Z]+://##; s#/.*$$##' | tr '[:upper:]' '[:lower:]')"
+        envsubst '$$PUBLIC_HOST' < /etc/nginx/site.template > /etc/nginx/nginx.conf
+        exec nginx -g 'daemon off;'
     volumes:
-      - ./infrastructure/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infrastructure/nginx.conf:/etc/nginx/site.template:ro
     restart: unless-stopped
     healthcheck:
       test: ["CMD","nginx","-t"]

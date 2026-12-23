@@ -4,10 +4,10 @@ import type {Pack} from "@cricket/game-engine";
 import {request} from "./progress";
 import {GlassButton} from "./liquid-glass/glass-button";
 
-const games=["Grid","Top 10","Higher or Lower"];
+const games=["Grid","Online Grid","Top 10","Higher or Lower","Mystery Player","Daily"];
 const metrics=["runs","wickets","catches","sixes","fours"].map(m=><option key={m}>{m}</option>);
 type Dashboard={
-  users:number;settings:Record<string,string>;
+  users:number;settings:Record<string,string>;mysteryRuns:number;rooms:number;day:string;
   feedback:{id:string;game:string;message:string;resolved:boolean}[];
 };
 
@@ -48,7 +48,14 @@ export function Admin(){
   const players=[...pack.players].sort((a,b)=>a.name.localeCompare(b.name))
     .map(p=><option key={p.id} value={p.id}>{p.name}</option>);
   return <section>
-    <p>{data.users} accounts · {pack.players.length} IPL players</p>
+    <div className="honours">
+      <div><strong>{data.users}</strong>Accounts</div>
+      <div><strong>{pack.players.length}</strong>IPL players</div>
+      <div><strong>{data.rooms}</strong>Open rooms</div>
+      <div><strong>{data.mysteryRuns}</strong>Mystery runs</div>
+    </div>
+    <h3>Game controls</h3>
+    <p>{data.day} · Daily covers the checklist and its four challenges; pausing Daily also pauses Mystery Player. Pausing Online Grid stops new admissions while existing matches can finish.</p>
     <p role="status">{message}</p>
     {games.map(game=>{
       const paused=!!data.settings["pause:"+game];

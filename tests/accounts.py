@@ -80,7 +80,9 @@ with sync_playwright() as pw:
         assert api.post(origin+"/api/mystery",data={**attempt,"day":"2001-01-01"}).status==409
         assert api.post(origin+"/api/mystery",data={**attempt,"player":"unknown"}).status==400
         for _ in range(2):
-            assert api.post(origin+"/api/mystery",data=attempt).json()["guesses"]==[{"id":answer,"score":100}]
+            guesses=api.post(origin+"/api/mystery",data=attempt).json()["guesses"]
+            assert len(guesses)==1 and guesses[0]["id"]==answer and guesses[0]["score"]==100
+            assert guesses[0]["matches"]>=50 and guesses[0]["country"] and guesses[0]["role"]
         run={**info["results"][0],"key":str(uuid.uuid4()),"game":"Higher or Lower",
              "detail":"Streak","score":23,"total":24}
         def upload_run(**changes):
@@ -102,7 +104,7 @@ with sync_playwright() as pw:
         results=account["results"]
         assert len(results)==5 and any(r["key"]==run["key"] and r["score"]==23 for r in results)
         assert sum(r["game"]=="Mystery Player" for r in results)==1
-        assert client.get(origin+"/api/mystery").json()["guesses"]==[{"id":answer,"score":100}]
+        assert client.get(origin+"/api/mystery").json()["guesses"]==guesses
         assert client.post(origin+"/api/feedback",data={"game":"Grid","message":username}).ok
         sql(f"""UPDATE app."Account" SET admin=true WHERE username='{username}'""")
         admin=client.get(origin+"/api/admin").json()

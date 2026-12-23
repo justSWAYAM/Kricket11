@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {matchDay,TEAMS,NATIONALITIES,type Pack,type Ranking} from "@cricket/game-engine";
+import {Eye,XCircle} from "lucide-react";
+import {SuccessMark} from "./marks";
+import {matchDay,type Pack,type Ranking} from "@cricket/game-engine";
 import {Grid} from "./grid";
 import {useFinish,useProgress} from "./progress";
 import {Picker,playerIndex,type Index} from "./players";
@@ -16,19 +18,46 @@ function TopTen({day,game,index,limit}:{day:string;game:Ranking;index:Index;limi
   const over=hits.length===10||guesses.length===limit||reveal;
   useFinish(over,day,limit===16?"Top 10":"Hard Top 10",hits.length,10,reveal?"Revealed":`${guesses.length} turns`);
   const last=guesses.at(-1);
-  const visible=[...hits,...game.answers.filter(a=>!guesses.includes(a.id))]
+  const lastHit=hits.find(a=>a.id===last);
+  const rank=(value:number)=>game.answers.findIndex(a=>a.value===value)+1;
+  const misses=guesses.filter(id=>!hits.some(a=>a.id===id));
+  // Keep accepted ties on the board even when they fall outside the first ten IDs.
+  const visible=over?game.answers:[...hits,...game.answers.filter(a=>!guesses.includes(a.id))]
     .slice(0,10).sort((a,b)=>b.value-a.value);
-  return <>
-    <h3>{game.title}</h3>
-    <p>{hits.length}/10 · {limit-guesses.length} turns left · Cutoff ties accepted</p>
-    <div className="rankingBoard"><ol className="leaders">{(over?game.answers:visible).map(a=><li key={a.id} className={guesses.includes(a.id)?"found":""}>
-      {guesses.includes(a.id)?`✓ ${index.name(a.id)} · ${a.value}`:over?`${index.name(a.id)} · ${a.value}`:"—"}
-    </li>)}</ol>{hits.length===10&&<Victory score={10}/>}</div>
-    <div className="lastGuess" aria-live="polite">{last&&`${index.name(last)} · ${hits.some(a=>a.id===last)?"Correct":"Miss"}`}</div>
-    {over?<p>{hits.length===10?"Complete!":<>Game over <button onClick={()=>{setGuesses([]);setReveal(false)}}>Try again</button></>}</p>:<>
-      <Picker index={index} used={guesses} select={id=>setGuesses([...guesses,id])}/>
-      <button onClick={()=>setReveal(true)}>Reveal answers</button></>}
-  </>;
+  const split=game.title.indexOf(" · ");
+  const scope=split<0?"IPL":game.title.slice(0,split);
+  const metric=game.title.slice(split<0?0:split+3);
+  const left=limit-guesses.length;
+  return <div className="topTen">
+    <span className="eyebrow">{scope}</span>
+    <h2>{metric}</h2>
+    {!over&&<p>Name the top 10 players in any order. Each guess uses one turn.</p>}
+    <div className="tenStats">
+      <span><b>{hits.length}/10</b> found</span>
+      <span>{over?(hits.length===10?"Complete!":reveal?"Answers revealed":"Out of guesses"):<><b>{left}</b> {left===1?"guess":"guesses"} left</>}</span>
+    </div>
+    <div className="dailyTrack" aria-hidden="true">{Array.from({length:10},(_,i)=><i key={i} data-won={i<hits.length}/>)}</div>
+    {!over&&<Picker index={index} used={guesses} select={id=>setGuesses([...guesses,id])}/>}
+    <div className="lastGuess" aria-live="polite" data-miss={!over&&!!last&&!lastHit}>
+      {over?hits.length<10&&"Green rows are your correct guesses.":last&&
+        (lastHit?<><SuccessMark size={19}/>{index.name(last)} is ranked #{rank(lastHit.value)}.</>:
+        <><XCircle size={16}/>{index.name(last)} isn’t in the top 10.</>)}
+    </div>
+    <div className="rankingBoard"><ol className="leaders" aria-label="Player rankings">{visible.map(a=>{
+      const found=guesses.includes(a.id);
+      const shown=found||over;
+      return <li key={a.id} className={found?"found":""}>
+        <span className="rankNumber">#{rank(a.value)}</span>
+        {shown?<><span>{index.name(a.id)}</span><b>{a.value.toLocaleString("en-IN")}</b>{found&&<SuccessMark size={18} label="Found"/>}</>:
+          <span className="emptyRank" aria-label="Unfilled"/>}
+      </li>;
+    })}</ol>{hits.length===10&&<Victory score={10}/>}</div>
+    {!!misses.length&&<p className="tenMisses"><b>Misses ({misses.length})</b> {misses.map(id=>index.name(id)).join(" · ")}</p>}
+    {game.answers.length>10&&<p>Anyone tied for the last spot counts.</p>}
+    {!over?<div className="tenActions"><span>Revealing ends this round.</span>
+      <button onClick={()=>setReveal(true)}><Eye size={16}/>Reveal answers</button></div>:
+      hits.length<10&&<button onClick={()=>{setGuesses([]);setReveal(false)}}>Try again</button>}
+  </div>;
 }
 
 const cacheKey="games:v2";
@@ -80,12 +109,11 @@ export function Games({tab,daily,go}:{tab:string;daily:boolean;go:(name:string)=
   },[pack]);
   if((daily||tab==="Daily")&&expired)return <button onClick={()=>location.reload()}>New daily challenge · Reload</button>;
   return <>
-    <div hidden>{[...TEAMS,...NATIONALITIES].map(b=><img key={b.code} src={`/badges/${b.code}.webp`} alt=""/>)}</div>
     {error&&<p>{error}</p>}
     {expired&&<button onClick={()=>location.reload()}>Reload for today’s games</button>}
-    {ready&&pack&&tab==="Daily"&&<Daily pack={pack} go={go}/>}
-    {ready&&pack&&daily&&<DailyGoal tab={tab} day={pack.day} go={go}/>}
-    {pack?.disabled?.includes(tab)?<p>This game is paused.</p>:pack&&index&&(!daily||ready)?<div className="gamePanel" id={tab==="Grid"?"gridGame":undefined} key={`${pack.day}:${daily}`}>
+    {ready&&pack&&tab==="Daily"&&!pack.disabled.includes("Daily")&&<Daily pack={pack} go={go}/>}
+    {ready&&pack&&daily&&!pack.disabled.includes("Daily")&&<DailyGoal tab={tab} day={pack.day} go={go}/>}
+    {pack?.disabled?.some(g=>g===tab||daily&&g==="Daily")?<p>This game is paused.</p>:pack&&index&&(!daily||ready)?<div className="gamePanel" id={tab==="Grid"?"gridGame":undefined} key={`${pack.day}:${daily}`}>
       {tab==="Mystery Player"&&<Mystery day={pack.day} index={index} key={user?.id??"guest"}/>}
       {tab==="Grid"&&<Grid pack={pack} index={index} daily={daily}/>}
       {tab==="Top 10"&&<>

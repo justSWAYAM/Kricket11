@@ -7,6 +7,7 @@ import {Pool} from "pg";
 import {z} from "zod";
 import {cellsFor,makeGrid,winner,type Pack} from "@cricket/game-engine";
 import {roomSignals} from "./room-signals.ts";
+import {Gauge,type Registry} from "prom-client";
 
 const code=z.string().regex(/^[A-F0-9]{10}$/);
 const token=z.uuid();
@@ -20,7 +21,7 @@ const command=z.discriminatedUnion("type",[
   z.object({type:z.literal("leave")})
 ]);
 type Seat={id:string;mark:"X"|"O";revision:number;done:boolean};
-type Peer={ws:WebSocket;seat?:Seat;alive:boolean};
+type Peer={ws:WebSocket;seat?:Seat;alive:boolean;controls:number};
 type Snapshot={id:string;revision:number;result:string|null;deadline:Date|null;stamp:Date};
 const fields="id,board,moves,seconds,revision,deadline,result,reason,clock_timestamp() as stamp";
 const derive=promisify(scrypt);
@@ -36,7 +37,7 @@ function publish(peer:Peer,row:Snapshot){
   send(peer,{type:"room",...row,mark:seat.mark,stamp:row.stamp.getTime(),deadline:row.deadline?.getTime()??0});
 }
 
-export async function gridRooms(api:FastifyInstance,connectionString:string,pack:()=>Promise<Pack>){
+export async function gridRooms(api:FastifyInstance,connectionString:string,pack:()=>Promise<Pack>,registry?:Registry){
   await api.register(websocket,{options:{maxPayload:1024,perMessageDeflate:false}});
   const db=new Pool({connectionString,max:8,connectionTimeoutMillis:3000,statement_timeout:3000});
   db.on("error",err=>api.log.error(err,"Grid pool"));
@@ -44,6 +45,13 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
   const active=new Map<string,Set<Peer>>();
   const dirty=new Set<string>();
   const counts={accepted:0,moves:0,timeouts:0,overload:0,rateLimited:0,errors:0,poolPeak:0};
+  if(registry)new Gauge({
+    name:"cricket_grid",help:"Live gateway gauges and cumulative event counts since startup",
+    labelNames:["stat"],registers:[registry],collect(){
+      const data={...counts,sockets:peers.size,rooms:active.size,queued:db.waitingCount,listener:Number(signals.online())};
+      for(const [stat,n] of Object.entries(data))this.set({stat},n);
+    }
+  });
   const signals=roomSignals(connectionString,db,api.log,
     id=>{if(active.has(id))dirty.add(id)},
     ()=>{for(const id of active.keys())dirty.add(id)});
@@ -110,6 +118,10 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
       return;
     }
     if(seat)return "Leave this room first.";
+    if(msg.type!=="resume"){
+      const {disabled}=await pack();
+      if(disabled.includes("Grid")||disabled.includes("Online Grid"))return "Online Grid is paused.";
+    }
     if(msg.type==="list"){
       send(peer,await lobby(msg.before,msg.fresh));
       return;
@@ -125,7 +137,6 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
       row=snapshot;
     }else if(msg.type==="create"){
       const game=await pack();
-      if(game.disabled.includes("Grid"))return "Grid is paused.";
       const id=randomBytes(5).toString("hex").toUpperCase();
       const secret=msg.password?await hash(msg.password,id):null;
       if(msg.password&&!secret)return "Password service busy. Try again.";
@@ -167,15 +178,20 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
       if(req.headers.origin!==origin)return reply.code(403).send();
       if(peers.size>=5000)return reply.code(503).send();
     }},ws=>{
-    const peer:Peer={ws,alive:true};
+    const peer:Peer={ws,alive:true,controls:0};
     peers.add(peer);
     counts.accepted++;
     ws.on("close",()=>{detach(peer);peers.delete(peer)});
-    ws.on("pong",()=>{peer.alive=true});
+    function control(){
+      if(++peer.controls>30){counts.rateLimited++;ws.terminate()}
+    }
+    ws.on("ping",control);
+    ws.on("pong",()=>{control();peer.alive=true});
     let busy=false,count=0,window=Date.now(),lastAdmission=0;
     ws.on("message",async(raw,binary)=>{
       const now=Date.now();
       if(now-window>=10000){count=0;window=now}
+      if(ws.readyState!==1)return;
       if(binary||++count>30){counts.rateLimited++;return ws.close(1008)}
       if(busy)return send(peer,{type:"error",error:"Request in progress."});
       let data;
@@ -268,6 +284,7 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
   },60000);
   const heartbeat=setInterval(()=>{
     for(const p of peers){
+      p.controls=0;
       if(!p.alive)p.ws.terminate();
       else{p.alive=false;p.ws.ping()}
     }

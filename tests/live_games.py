@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     picker = page.get_by_label("Game player search")
     expect(picker).to_be_visible()
     expect(page.locator(".victory,.companion")).to_have_count(0)
-    page.wait_for_function("Array.from(document.images).every(x=>x.complete)")
+    page.wait_for_function("() => Array.from(document.images).every(x=>x.complete)")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.context.set_offline(True)
 

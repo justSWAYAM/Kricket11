@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {ArrowRight,CheckCircle2,Flame,Grid2X2,ListOrdered,Trophy,UserRoundSearch} from "lucide-react";
-import {dailyWins,type Pack} from "@cricket/game-engine";
+import {ArrowRight,ChartNoAxesColumn,ChevronDown,ChevronsDown,ChevronsUp,Flame,Globe2,Grid2X2,ListOrdered,Shield,Shirt,Trophy,UserRoundSearch} from "lucide-react";
+import {SuccessMark} from "./marks";
+import {dailyWins,type mysteryClues,type MysteryProfile,type Pack} from "@cricket/game-engine";
 import {Picker,type Index} from "./players";
 import {request,useProgress} from "./progress";
 import {Segments} from "./segments";
@@ -30,7 +31,7 @@ export function Daily({pack,go}:{pack:Pack;go:Go}){
       const done=wins.has(name),paused=pack.disabled.includes(name);
       return <button className="dailyCard" key={name} data-won={done} disabled={paused} onClick={()=>go("Daily/"+name)}>
         <Icon size={23}/><span><b>{name==="Grid"?"Cricket Grid":name}</b><small>{goal}</small></span>
-        <strong>{done?<><CheckCircle2 size={18}/>Won</>:paused?"Paused":<>Play<ArrowRight size={16}/></>}</strong>
+        <strong>{done?<><SuccessMark size={20}/>Won</>:paused?"Paused":<>Play<ArrowRight size={16}/></>}</strong>
       </button>;
     })}
   </section>;
@@ -46,7 +47,12 @@ export function DailyGoal({tab,day,go}:{tab:string;day:string;go:Go}){
   </div>;
 }
 
-type Run={day:string;accountId:string|null;round:number;budget:number|null;guesses:{id:string;score:number}[]};
+type Guess=MysteryProfile&{score:number;clues:ReturnType<typeof mysteryClues>};
+type Run={day:string;accountId:string|null;round:number;budget:number|null;guesses:Guess[];answer?:MysteryProfile};
+const columns=["country","team","role","matches"] as const;
+const labels={country:"Nation",team:"IPL team",role:"Role",matches:"Matches"};
+const columnIcons={country:Globe2,team:Shield,role:Shirt,matches:ChartNoAxesColumn};
+const hints={match:"Match",miss:"Different",partial:"Same role",unknown:"Skipped",higher:"More",lower:"Fewer"};
 export function Mystery({index,day}:{index:Index;day:string}){
   const {record,session:{user}}=useProgress();
   const accountId=user?.id??null;
@@ -70,7 +76,7 @@ export function Mystery({index,day}:{index:Index;day:string}){
   const last=guesses.at(-1);
   const won=last?.score===100;
   const exhausted=!won&&guesses.length>=budget;
-  const ranked=guesses.map((g,i)=>({...g,turn:i+1})).sort((a,b)=>b.score-a.score);
+  const answer=retry?undefined:run?.answer;
   useEffect(()=>{
     if(!run||!won)return;
     record({key:"mystery:"+day,day,game:"Mystery Player",score:1,total:1,
@@ -92,10 +98,13 @@ export function Mystery({index,day}:{index:Index;day:string}){
   return <div className="mystery">
     <div className="dailySummary"><span className="eyebrow">Round {run.round+Number(retry)}</span>
       <b>{guesses.length} / {budget} guesses</b></div>
-    <p>Guess a player with at least 50 IPL matches. Higher scores mean a closer match. Only the right name scores 100.</p>
-    <details><summary>How scores work</summary>
-      <p>Any IPL player can be a guess. Compare their latest IPL franchise, past teams, shared squad seasons, national side, estimated role, birth year, playing era and experience. Roles are inferred from batting, bowling and keeping records.</p>
-      <p>Scores range from −52 to 100. A negative score means little overlap. Try teammates of your closest guesses.</p>
+    <div className="guessMeter"><i style={{width:`${100*guesses.length/budget}%`}}/></div>
+    {!answer&&<p>Guess any IPL player to get clues. Today’s player has played at least 50 matches.</p>}
+    <details><summary>How scores work <ChevronDown size={15}/></summary>
+      <p>Each tile compares your guess with the hidden player. More or fewer tells you how many matches to look for next. Same role means the subtype differs.</p>
+      <p>Higher scores mean a closer guess. Only the right name scores 100. A grey team tile means one or both players have no confirmed 2027 contract, so team doesn’t count.</p>
+      <p>Wicketkeepers count as batsmen. Bowlers get extra credit for matching spin or pace, and all-rounders for matching batting or bowling. The closer the match counts, the better.</p>
+      <p>Scores range from −52 to 100. Roles and contracts adapted from <a href="https://iplt20players.com/data">iplt20players.com</a> (16 Dec 2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
     </details>
     {!guesses.length&&<div className="guessBudget" inert={busy}>
       <b>Guess limit</b>
@@ -103,16 +112,29 @@ export function Mystery({index,day}:{index:Index;day:string}){
         options={[10,20,100].map(n=>({value:String(n),label:String(n)}))}/>
     </div>}
     {!won&&!exhausted&&<div ref={field}><Picker index={index} used={guesses.map(g=>g.id)} select={select} disabled={busy}/></div>}
-    <div role="status">{error|| (busy?"Scoring…":won?`${index.name(last.id)} is today’s player!`:
-      exhausted?"Out of guesses. Retry the same player with a fresh limit.":last?`Latest: ${index.name(last.id)} · ${last.score}`:"")}</div>
+    <div role="status">{error|| (busy?"Scoring…":answer?<div className="mysteryAnswer">
+      <span className="eyebrow">{won?"You got it!":"Out of guesses"} · Today’s player</span>
+      <h2>{index.name(answer.id)}</h2>
+      <span>{[answer.country,answer.team,answer.role,`${answer.matches} IPL matches`].filter(Boolean).join(" · ")}</span>
+    </div>:null)}</div>
     {exhausted&&<button onClick={()=>{setRetry(true);setError("")}}>Try again</button>}
-    {!!guesses.length&&<>
-      <h3>Closest guesses</h3>
-      <ol className="guessList">{ranked.map(g=><li key={g.id} data-latest={g.turn===guesses.length}>
-        <small>#{g.turn}</small><span>{index.name(g.id)}</span>
-        <i aria-hidden="true" style={{width:`${(g.score+52)/152*100}%`}}/>
-        <b className={g.score<0?"cold":""}>{g.score}</b>
-      </li>)}</ol>
-    </>}
+    <div className="clueColumns">{columns.map(k=>{
+      const Icon=columnIcons[k];
+      return <span key={k}><Icon aria-hidden="true" size={17}/>{labels[k]}</span>;
+    })}</div>
+    {!last?<div className="clueBlank" aria-hidden="true">{columns.map(k=><span key={k}/>)}</div>:
+      <ol className="guessList">{[...guesses].reverse().map((g,i)=><li key={g.id}>
+        <div><small>#{guesses.length-i}</small>{index.name(g.id)}<b aria-label={`Score ${g.score}`}>{g.score}</b></div>
+        {columns.map(k=>{
+          const clue=g.clues[k];
+          return <span key={k} data-clue={clue}>
+            {g[k]??"N/A"}<small>
+              {clue==="higher"&&<ChevronsUp size={15} aria-hidden="true"/>}
+              {clue==="lower"&&<ChevronsDown size={15} aria-hidden="true"/>}
+              {hints[clue]}
+            </small>
+          </span>;
+        })}
+      </li>)}</ol>}
   </div>;
 }

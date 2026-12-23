@@ -6,15 +6,23 @@ import rateLimit from "@fastify/rate-limit";
 import {accounts} from "./accounts.js";
 import {adminRoutes} from "./admin.js";
 import {gameCache} from "./games.js";
+import {metrics} from "./metrics.js";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is required");
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString, max: 8 }) });
-const api = Fastify({ logger: true,disableRequestLogging:true, bodyLimit: 4096 });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString, max: 8,connectionTimeoutMillis:4000,statement_timeout:7000 }) });
+const api = Fastify({logger:true,disableRequestLogging:true,bodyLimit:4096,requestTimeout:10000,
+  trustProxy:process.env.TRUST_INGRESS==="true"?(_address,hop)=>hop===0:false});
 await api.register(cookie);
-await api.register(rateLimit,{global:false});
+await api.register(rateLimit,{max:240,timeWindow:"1 minute",cache:20000});
+metrics(api);
+api.setErrorHandler((err,req,reply)=>{
+  const status=(err as {statusCode?:number}).statusCode??500;
+  if(status>=500)req.log.error({route:req.routeOptions.url,status,code:(err as {code?:string}).code,error:(err as Error).message},"Request failed");
+  return reply.code(status).send({error:status===429?"Too many requests. Try again shortly.":status>=500?"Service unavailable":"Invalid request"});
+});
 const games=gameCache(db);
 if(process.env.GRID_EXTERNAL!=="true")await gridRooms(api,connectionString,async ()=>(await games()).pack);
 const identity=accounts(api,db);

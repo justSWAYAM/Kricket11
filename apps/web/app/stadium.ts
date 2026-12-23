@@ -1,16 +1,19 @@
 import * as T from "three";
-import {TEAMS,NATIONALITIES} from "@cricket/game-engine";
-
+import {mountBall,type BallView} from "./ball";
+export type GroundView={width:number;height:number;progress:number;pan:number;visible:boolean;reduced:boolean;open:boolean};
 
 const tau=Math.PI*2;
-function texture(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){
-  const canvas=document.createElement("canvas");
-  canvas.width=w;canvas.height=h;paint(canvas.getContext("2d")!);
+function texture(w:number,h:number,paint:(c:OffscreenCanvasRenderingContext2D)=>void){
+  const canvas=new OffscreenCanvas(w,h);
+  paint(canvas.getContext("2d")!);
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4;
+  // These maps are immutable. Drop the CPU backing stores after GPU upload.
+  // Context loss returns to the stadium still rather than re-uploading them.
+  map.onUpdate=()=>{canvas.width=canvas.height=1};
   return map;
 }
-function sceneBuilder(scene:T.Scene,el:HTMLCanvasElement){
+function sceneBuilder(scene:T.Scene,aspect:number){
   let seed=271;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const mat=(color:number,map?:T.Texture)=>new T.MeshBasicMaterial({color,map:map??null,side:T.DoubleSide});
@@ -33,10 +36,15 @@ function sceneBuilder(scene:T.Scene,el:HTMLCanvasElement){
       c.translate(1024,1024);
       c.fillStyle="#a9ac71";c.fillRect(-85,-157,170,314);
       c.fillStyle="#cab48b";c.fillRect(-20,-154,40,308);
-      for(let i=0;i<420000;i++){
-        c.fillStyle=rand()<.5?"#09152327":"#fff6c329";
-        c.fillRect(rand()*2048-1024,rand()*2048-1024,1+rand()*4,2);
+      // Repeat a patch of the original fine grain, keeping the full-size pitch markings.
+      const grain=new OffscreenCanvas(512,512);
+      const dots=grain.getContext("2d")!;
+      for(let i=0;i<26250;i++){
+        dots.fillStyle=rand()<.5?"#09152327":"#fff6c329";
+        dots.fillRect(rand()*512,rand()*512,1+rand()*4,2);
       }
+      c.fillStyle=c.createPattern(grain,"repeat")!;
+      c.fillRect(-1024,-1024,2048,2048);
       const shade=c.createRadialGradient(0,0,100,0,0,1000);
       shade.addColorStop(0,"#edecaa15");shade.addColorStop(1,"#0014279a");
       c.fillStyle=shade;c.fillRect(-1024,-1024,2048,2048);
@@ -136,7 +144,7 @@ function sceneBuilder(scene:T.Scene,el:HTMLCanvasElement){
     });
     const halo=new T.SpriteMaterial({map:glow,blending:T.AdditiveBlending,depthWrite:false});
     const pole=mat(0x383c55),bulbs=mat(0xffffff,panel);
-    const spread=Math.min(.86,Math.max(.3,el.clientWidth/el.clientHeight*.72));
+    const spread=Math.min(.86,Math.max(.3,aspect*.72));
     for(const a of [.86,-.86,Math.PI-spread,Math.PI+spread,Math.PI/2,-Math.PI/2]){
       const x=Math.sin(a)*95,z=Math.cos(a)*95;
       for(const dx of [-1,1])box(x*1.02+dx,34,z*1.02,.65,20,1,pole);
@@ -146,19 +154,27 @@ function sceneBuilder(scene:T.Scene,el:HTMLCanvasElement){
     const dots=[];
     for(let i=0;i<1900;i++){
       const a=rand()*tau,h=rand()*8,k=rand()<.5?0:12,r=73+k+h*1.75;
+      // Leave the players' entrance clear of spectator lights at camera height.
+      if(Math.cos(a)>0&&Math.abs(Math.sin(a)*r)<3.5)continue;
       dots.push(r*Math.sin(a),h+k+1.4,r*Math.cos(a));
     }
     const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(dots,3));
     scene.add(new T.Points(geo,new T.PointsMaterial({size:.28,color:0xfff4db})));
   }
   function tunnel(){
-    const wall=mat(0x161918),strip=mat(0x78e5bb);
+    const wall=mat(0x10201f),floor=mat(0x1b2b2c),frame=mat(0x223b39);
+    const edge=mat(0x72d9b7),lamp=mat(0xd6fbee);
+    box(0,0,81,6,.04,20,floor);
+    box(0,5,81,6,.2,20,wall);
     for(const side of [-1,1]){
-      box(3*side,2.5,81,.4,5,20,wall);
-      for(let j=0;j<7;j++)box(2.77*side,2.4,72+j*3,.07,4.8,.08,strip);
+      box(side*3,2.5,81,.4,5,20,wall);
+      box(side*2.55,.04,81,.045,.01,20,edge);
+      box(side*2.65,4.82,81,.08,.08,20,lamp);
+      for(let z=72;z<=90;z+=3){
+        box(side*2.74,2.45,z,.12,4.9,.22,frame);
+        box(side*2.67,2.47,z,.025,4.65,.055,edge);
+      }
     }
-    box(0,5,81,6,.3,20,wall);
-    box(0,0,81,6,.02,20,mat(0x303245));
   }
   outfield();stands();towers();tunnel();
   const groups=new Map<T.Material,T.Mesh[]>();
@@ -174,114 +190,90 @@ function sceneBuilder(scene:T.Scene,el:HTMLCanvasElement){
   }
 }
 
-// One scrolling texture wraps around the mid-tier fascia. The original
-// seating remains behind it until the badges have decoded.
-function teamFascia(scene:T.Scene,refresh:()=>void){
-  const material=new T.MeshBasicMaterial({side:T.BackSide,color:0xdcebe5});
-  const strip=new T.Mesh(new T.CylinderGeometry(82,82,5.4,160,1,true),material);
-  strip.position.y=11.5;
-  strip.visible=false;
-  scene.add(strip);
-  const teams=[...TEAMS.slice(0,10),...NATIONALITIES];
-  let live=true;
-  async function load(){
-    const images=await Promise.all(teams.map(async({code})=>{
-      const img=new Image();
-      img.src=`/badges/${code}.webp`;
-      await img.decode();
-      return img;
-    }));
-    if(!live)return;
-    const map=texture(4096,96,c=>{
-      const w=4096/teams.length;
-      c.fillStyle="#0a1414";c.fillRect(0,0,4096,96);
-      c.fillStyle="#78e5bb";c.fillRect(0,0,4096,3);c.fillRect(0,93,4096,3);
-      images.forEach((img,i)=>{
-        const x=i*w,code=teams[i].code;
-        const scale=Math.min(104/img.width,76/img.height);
-        c.save();
-        c.translate(x+w/2,48);
-        // Compensate for the cylinder's circumference-to-height ratio.
-        c.scale(.43,1);
-        c.font="bold 44px sans-serif";
-        const left=-(img.width*scale+c.measureText(code).width+18)/2;
-        if(code==="NZ"||code==="ENG")c.filter="brightness(0) invert(1)";
-        c.drawImage(img,left,-img.height*scale/2,img.width*scale,img.height*scale);
-        c.filter="none";c.fillStyle="#f6f8f7";
-        c.fillText(code,left+img.width*scale+18,16);
-        c.fillStyle="#78e5bb";c.fillRect(-w/.86,-3,6,6);
-        c.restore();
-      });
-      c.fillStyle="#0002";
-      for(let y=4;y<93;y+=4)c.fillRect(0,y,4096,1);
-    });
-    map.repeat.x=-1;
-    material.map=map;material.needsUpdate=true;strip.visible=true;refresh();
-  }
-  void load().catch(()=>{/* Original fascia remains visible. */});
-  return {
-    update(angle:number){
-      if(material.map)material.map.offset.x=.5+(angle+.5)/teams.length;
-    },
-    dispose(){live=false}
-  };
+// One pre-painted strip replaces 19 separate image downloads and canvas draws.
+async function teamFascia(scene:T.Scene){
+  const response=await fetch("/stadium-ribbon.webp");
+  const bitmap=await createImageBitmap(await response.blob(),{imageOrientation:"flipY"});
+  const map=new T.Texture(bitmap);
+  map.onUpdate=()=>bitmap.close();
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4;
+  map.repeat.x=-1;map.needsUpdate=true;
+  const strip=new T.Mesh(new T.CylinderGeometry(82,82,5.4,160,1,true),
+    new T.MeshBasicMaterial({side:T.BackSide,color:0xdcebe5,map}));
+  strip.position.y=11.5;scene.add(strip);
+  return map;
 }
 
-export function enterGround(el:HTMLCanvasElement,ready:()=>void){
-  const renderer=new T.WebGLRenderer({canvas:el,alpha:true,antialias:true});
+let view:GroundView;
+let refresh:(()=>void)|undefined;
+async function enterGround(canvas:OffscreenCanvas,ribbon:boolean){
+  canvas.addEventListener("webglcontextlost",()=>self.postMessage("fallback"));
+  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.1,400);
   scene.fog=new T.FogExp2(0x647875,.0033);
-  sceneBuilder(scene,el);
-  const reduce=matchMedia("(prefers-reduced-motion: reduce)");
-  let start=0,frame=0,pan=0,target=0,entered=false;
-  const fascia=new URLSearchParams(location.search).get("stands")==="off"?null:teamFascia(scene,request);
-  let last=0,tick=0,angle=0,progress=0;
+  const strip=ribbon?teamFascia(scene).catch(()=>null):null;
+  sceneBuilder(scene,view.width/view.height);
+  const fascia=await strip;
+  await renderer.compileAsync(scene,camera);
+  let frame=0,pan=0,ready=false,entered=false,last=0,angle=0,width=0,height=0;
+  let travel=0;
+  let tick:ReturnType<typeof setTimeout>|undefined;
   function draw(now:number){
-    if(!start)start=now;
-    const intro=entered||reduce.matches?1:Math.min(1,(now-start)/2400+progress*2);
-    const ease=1-(1-intro)**3;
-    const p=reduce.matches?0:progress;
-    const moving=!!fascia&&intro===1&&!reduce.matches&&progress<.8;
-    const dt=Math.max(0,Math.min(80,now-last));
+    frame=0;
+    if(!view.visible)return;
+    const resized=view.width!==width||view.height!==height;
+    if(resized){
+      width=view.width;height=view.height;
+      camera.aspect=width/height;renderer.setSize(width,height,false);
+    }
+    const p=view.reduced?0:view.progress;
+    const target=view.reduced?0:view.pan;
+    const moving=fascia&&view.open&&!view.reduced&&p<.8;
+    const dt=last?Math.max(0,Math.min(50,now-last)):0;
+    // The first frame warms the GPU behind the doors. Count only visible travel,
+    // never shader setup or time in a background tab.
+    if(view.reduced)travel=1;
+    else if(view.open)travel=Math.min(1,travel+dt/2650);
+    const t=travel*travel*(3-2*travel);
+    // Keep the camera on the tunnel axis until it has cleared the boundary.
+    const exit=T.MathUtils.smoothstep(t,.28,1);
+    const lift=p*exit;
     if(moving)angle+=dt*.00018;
     last=now;
-    fascia?.update(angle);
-    pan+=(target-pan)*(1-Math.exp(-dt*.005));
-    camera.position.set(Math.sin(p*1.9)*40+pan*(1-p),1.7+ease*2+p*p*54,87-60*ease-p*35);
-    camera.lookAt(0,1.7+ease*10*(1-p),-10*(1-p));
-    renderer.render(scene,camera);
-    if(intro===1&&!entered){entered=true;ready()}
-    if(intro<1||Math.abs(target-pan)>.01)request();
-    else if(moving)tick=window.setTimeout(request,32);
-  }
-  function request(){clearTimeout(tick);if(!frame)frame=requestAnimationFrame(t=>{frame=0;draw(t)})}
-  function move(e:PointerEvent){if(progress<1&&!reduce.matches&&e.pointerType==="mouse"){target=3*(e.clientX/innerWidth-.5);request()}}
-  function resize(){
-    camera.aspect=el.clientWidth/el.clientHeight;
-    camera.fov=camera.aspect<.8?72:59;camera.updateProjectionMatrix();
-    const ratio=Math.min(devicePixelRatio,1.55,Math.sqrt(2300000/(el.clientWidth*el.clientHeight)));
-    renderer.setDrawingBufferSize(el.clientWidth,el.clientHeight,ratio);request();
-  }
-  const size=new ResizeObserver(resize);size.observe(el);
-  window.addEventListener("pointermove",move);
-  reduce.addEventListener("change",request);
-  return {
-    travel(next:number){
-      if(next===progress)return;
-      progress=next;
-      if(reduce.matches)return;
-      clearTimeout(tick);cancelAnimationFrame(frame);frame=0;
-      draw(performance.now());
-    },
-    dispose(){
-      size.disconnect();window.removeEventListener("pointermove",move);reduce.removeEventListener("change",request);
-      clearTimeout(tick);cancelAnimationFrame(frame);fascia?.dispose();
-      scene.traverse(obj=>{
-        if(obj instanceof T.Mesh||obj instanceof T.Points||obj instanceof T.Sprite){
-          obj.geometry.dispose();obj.material.map?.dispose();obj.material.dispose();
-          if(obj instanceof T.InstancedMesh)obj.dispose();
-        }
-      });renderer.dispose();
+    if(fascia)fascia.offset.x=.5+(angle+.5)/19;
+    pan=view.reduced?0:pan+(target-pan)*(1-Math.exp(-dt*.005));
+    if(resized||!entered){
+      camera.fov=(camera.aspect<.8?72:59)+7*(1-t);
+      camera.updateProjectionMatrix();
     }
-  };
+    camera.position.set(Math.sin(lift*1.9)*40+pan*(1-p)*exit,1.7+2*t+lift*lift*54,88-61*t-lift*35);
+    camera.lookAt(0,1.7+10*t*(1-lift),-10*(1-lift));
+    renderer.render(scene,camera);
+    if(!ready){ready=true;self.postMessage("ready")}
+    if(!view.open){last=0;return}
+    if(travel===1&&!entered){entered=true;self.postMessage("arrived")}
+    if(!entered||Math.abs(target-pan)>.01)request();
+    else if(moving)tick=setTimeout(request,32);
+  }
+  function request(){
+    clearTimeout(tick);
+    if(!view.visible)last=0;
+    if(view.visible&&!frame)frame=requestAnimationFrame(draw);
+  }
+  refresh=request;request();
 }
+
+// Both scenes use the same Three.js worker, terminated when Home unmounts.
+let spin:BallView;
+let updateBall:((state:BallView)=>void)|undefined;
+type Opening=GroundView&{canvas:OffscreenCanvas;leather:OffscreenCanvas;ribbon:boolean;spin:BallView};
+self.onmessage=({data}:MessageEvent<Opening|GroundView|{spin:BallView}>)=>{
+  if("spin" in data){
+    spin=data.spin;
+    if(!("canvas" in data)){updateBall?.(spin);return}
+    void mountBall(data.leather).then(draw=>{updateBall=draw;draw(spin)}).catch(()=>self.postMessage("still"));
+  }
+  view=data;
+  if("canvas" in data)void enterGround(data.canvas,data.ribbon).catch(()=>self.postMessage("fallback"));
+  else refresh?.();
+};

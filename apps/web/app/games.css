@@ -7,15 +7,41 @@
 .workspace[data-page] .pageTitle{justify-content:space-between;gap:12px;height:78px;margin:0 0 6px}
 .workspace[data-page] .pageTitle .back{position:static;flex:none;font-weight:600;gap:4px}
 .workspace[data-page] .pageTitle h1{min-width:0}
+.workspace[data-page="Mystery Player"] .pageTitle{height:clamp(86px,10vw,118px);gap:5px}
+.workspace[data-page="Mystery Player"] .pageTitle h1:has(.mysteryMark){display:flex;align-items:center;gap:.18em;font:540 clamp(26px,8.8vw,59px)/1 var(--display);letter-spacing:-.06em;white-space:nowrap}
+.pageTitle .mysteryMark{width:1.24em;flex:none;margin:-.13em .1em 0 0;filter:drop-shadow(0 5px 15px #4de5ae26)}
+.pageTitle h1 em{font-style:normal;color:var(--mint);transform:skew(-12deg)}
 .workspace[data-page] .picker .options{position:absolute;top:100%;width:100%;z-index:3;box-shadow:0 16px 46px #030714aa}
 .workspace[data-page] .picker .options[data-side=above]{top:auto;bottom:calc(100% + 6px);margin:0}
 .workspace[data-page] .picker .options button:focus-visible{outline-offset:-3px}
-.workspace .lastGuess{min-height:22px;font-size:14px;color:var(--mint)}
-.workspace .leaders{margin-bottom:10px}
-.workspace .leaders li:before{font:650 14px "Manrope Variable",sans-serif;font-variant-numeric:tabular-nums}
-.workspace .leaders li{color:#bbc5c1}
-.workspace .leaders li.found{color:white}
-.workspace .lastGuess+.picker{margin-top:6px}
+.topTen{margin-top:22px;font-variant-numeric:tabular-nums}
+.topTen h2{margin:5px 0 8px;text-wrap:balance}
+.topTen p{line-height:1.5;margin:8px 0 16px}
+.tenStats,.tenActions,.topTen .lastGuess{display:flex;align-items:center;gap:8px;font-size:14px}
+.tenStats,.tenActions{justify-content:space-between;color:var(--muted);margin-top:20px}
+.tenStats b{color:white;font-size:19px;margin-right:3px}
+.tenStats span:first-child b,.topTen .lastGuess{color:var(--mint)}
+.topTen .dailyTrack{margin:9px 0 16px;gap:4px}
+.topTen .picker{margin:0}
+.topTen .lastGuess{margin:10px 0}
+.topTen .lastGuess[data-miss=true]{color:#ffb6a4}
+.topTen svg{flex:none}
+.leaders{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0;margin:14px 0}
+.leaders li{display:flex;align-items:center;gap:9px;min-height:50px;padding:9px 12px;background:#ffffff04;border:1px solid var(--line);border-radius:11px;font-size:14px;font-weight:650}
+.rankNumber{width:32px;flex:none;color:var(--muted);font-size:13px}
+.emptyRank{width:42%;height:5px;border-radius:6px;background:#ffffff12}
+.leaders b{margin-left:auto}
+.leaders .found{border-color:#78e5bb60;background:#78e5bb12}
+.leaders .found :is(.rankNumber,b,svg){color:var(--mint)}
+.topTen .tenMisses,.tenActions{font-size:13px;line-height:1.6}
+.tenMisses b{color:#ffb6a4;margin-right:5px}
+.tenActions{border-top:1px solid var(--line);padding-top:12px;flex-wrap:wrap}
+.workspace .tenActions button{gap:7px;margin:0}
+@media(max-width:640px){
+  .leaders{grid-template-columns:1fr;gap:5px}
+  .leaders li{min-height:40px;padding:7px 10px}
+  .topTen{margin-top:16px}
+}
 .dailySummary,.dailySummary strong,.dailyGoal,.guessBudget,#daily .dailyCard strong{display:flex;align-items:center;gap:10px}
 .dailySummary,.dailyGoal,.guessBudget{justify-content:space-between}
 .dailySummary h2{margin:8px 0 0}
@@ -31,17 +57,35 @@
 .dailyGoal{margin-bottom:12px}
 .dailyGoal button{flex:none;gap:7px}
 .mystery p,#daily p{line-height:1.55}
-.mystery summary{cursor:pointer}
+.mystery summary{cursor:pointer;display:inline-flex;align-items:center;gap:5px;list-style:none}
+.mystery summary::-webkit-details-marker{display:none}
+.mystery details[open] summary svg{transform:rotate(180deg)}
 .guessBudget{margin-top:20px;flex-wrap:wrap}
 .guessBudget .segments{width:210px}
-.guessList{padding:0;display:grid;gap:8px}
-.guessList li{position:relative;display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:6px;padding:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.guessList li[data-latest=true]{border-color:var(--accent)}
-.guessList i{position:absolute;bottom:0;left:0;height:4px;background:var(--accent)}
-.guessList b{font-size:20px;font-variant-numeric:tabular-nums;color:var(--accent)}
-.guessList b.cold{color:#f5bd90}
-.guessList small{color:var(--muted)}
+.guessMeter{margin:12px 0 16px;background:#ffffff16;border-radius:8px;overflow:hidden}
+.guessMeter i{display:block;height:5px;background:var(--accent)}
+.mysteryAnswer{text-align:center;border:1px solid #78e5bb55;background:linear-gradient(120deg,#78e5bb1c,#78e5bb08);border-radius:16px;padding:22px 12px;margin:16px 0;font-size:14px}
+.mysteryAnswer h2{margin:6px 0 10px}
+.guessList{padding:0;margin:0;list-style:none}
+.clueColumns,.clueBlank,.guessList li{display:grid;grid-template-columns:1fr .82fr 1.26fr .92fr;text-align:center;gap:clamp(4px,1vw,9px)}
+.clueColumns{font-size:clamp(11px,2vw,13px);font-weight:650;color:#bdc9c5;margin:24px 0 12px}
+.clueColumns span,.guessList span small{display:flex;align-items:center;justify-content:center;gap:6px}
+.clueColumns svg{color:var(--muted)}
+.guessList li{border-top:1px solid var(--line);padding:12px 0}
+.guessList li>div{grid-column:1/-1;display:flex;align-items:center;text-align:left;gap:9px;font-weight:750;margin-bottom:4px}
+.guessList b{margin-left:auto;color:var(--accent);font-size:19px;font-variant-numeric:tabular-nums}
+.guessList small{color:var(--muted);font-weight:500}
+.guessList li>span,.clueBlank span{--tone:#adb9b5;display:grid;grid-template-rows:1fr auto;align-items:center;gap:4px;min-height:76px;padding:9px 2px;border-radius:12px;background:linear-gradient(color-mix(in srgb,var(--tone) 5%,transparent),color-mix(in srgb,var(--tone) 12%,transparent));border:1px solid color-mix(in srgb,var(--tone) 20%,transparent);font-size:clamp(11px,2.8vw,15px);font-weight:700;line-height:1.28}
+.clueBlank span{min-height:45px;background:#ffffff03;border-style:dashed;display:grid;place-items:center;grid-template-rows:1fr}
+.clueBlank span:before{content:"";width:28%;height:3px;background:#ffffff20;border-radius:4px}
+.guessList span small{color:var(--tone);font-weight:650;gap:2px;font-size:clamp(10px,2.4vw,12px);min-height:16px}
+.guessList li [data-clue=match]{--tone:#78e5bb}
+.guessList li [data-clue=miss]{--tone:#ff9e92}
+.guessList li [data-clue=partial]{--tone:#ffcf77}
+.guessList li :is([data-clue=higher],[data-clue=lower]){--tone:#93cbff}
+.mystery details a{color:var(--accent);text-decoration:underline}
 @media(max-width:520px){
+  .clueColumns span{flex-direction:column}
   #daily .dailyCard{padding:14px;gap:9px;grid-template-columns:1fr auto}
   #daily .dailyCard>svg{display:none}
   .dailySummary strong{font-size:23px}
@@ -118,7 +162,19 @@ body:has(.storyDialog[open]){overflow:hidden}
 }
 .workspace .streakGame .candidateChoices button:first-child{color:#0d251e;background:var(--mint);border-color:transparent}
 .streakGame .versus{display:grid;place-items:center;width:52px;height:52px;background:var(--white);box-shadow:0 3px 24px #0005}
-.streakGame[data-phase=correct] .versus{background:var(--mint)}
+.streakGame[data-phase=correct] .versus{background:none}
+.versus .successMark{width:100%;height:100%}
+.successMark{vertical-align:middle;flex:none}
+.grid .successMark{margin-bottom:4px}
+#gridGame .playerSlot{width:clamp(23px,3vw,34px);height:auto;opacity:.74}
+#gridGame button:disabled .playerSlot{opacity:.35}
+#gridGame button:is(:enabled:hover,[aria-pressed=true]) .playerSlot{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  #gridGame .playerSlot{transition:transform .22s var(--out),opacity .22s}
+  #gridGame button:enabled:hover .playerSlot{transform:translateY(-2px) rotate(-7deg)}
+  .successMark{animation:sealIn .28s var(--out)}
+  @keyframes sealIn{from{opacity:0;transform:scale(.65) rotate(-15deg)}65%{transform:scale(1.09)}}
+}
 .streakGame:is([data-phase=over],[data-phase=timeout]) .versus{background:#ffaaa2}
 .streakGame .answers{margin-top:14px;justify-content:space-between}
 .workspace .streakGame .answers button{flex:0 0 min(38%,210px)}
@@ -162,7 +218,6 @@ body:has(.storyDialog[open]){overflow:hidden}
 .workspace[data-page=Admin] label select{max-width:75%}
 .workspace[data-page=Admin] form{margin-top:14px}
 .workspace[data-page=Admin] p:empty{display:none}
-.award .pavilionPlay{background:#30493f}
 @media(max-width:800px){
   .workspace[data-page] .pageTitle{height:64px;margin-inline:6px}
   .workspace[data-page] .pageTitle h1{font-size:clamp(23px,6.9vw,32px)}
@@ -215,18 +270,67 @@ body:has(.storyDialog[open]){overflow:hidden}
 }
 #gridGame button:enabled:hover{border-color:#78e5bb99}
 #gridGame .switches{display:grid;gap:10px}
-#gridGame .switches>button{grid-column:1/-1;color:var(--accent)}
-#gridGame .roomLobby{grid-column:1/-1;width:min(100%,680px);margin:auto;padding:clamp(14px,3vw,28px);border-radius:20px;background:var(--surface);border:1px solid var(--line)}
-#gridGame .roomLobby :is(header,h2,.roomCard,.roomCard span,form){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#gridGame .roomLobby :is(header,.roomCard){justify-content:space-between}
-#gridGame .roomLobby h2{margin:0;font-size:21px}
-#gridGame .roomLobby p,#gridGame .roomDetails{font-size:14px;line-height:1.6;color:#bbc5c1}
-#gridGame .roomLobby form{margin:16px 0;align-items:end}
-#gridGame .roomLobby label{display:grid;gap:6px;font-size:13px;flex:1 1 175px}
-#gridGame .roomLobby input{width:100%;min-width:0;height:42px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#0d1110;color:white;font-size:16px}
-#gridGame .roomLobby :is(form button,button[aria-pressed=true]){background:var(--accent);color:#10241c}
-#gridGame .roomCard{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;font-size:14px}
-#gridGame .roomCard button{min-width:100px}
+#gridGame .switches>button{grid-column:1/-1;color:var(--accent);background:linear-gradient(115deg,#264339,#1b2d28);border-color:#78e5bb40}
+#gridGame .switches>button svg{display:block}
+.workspace[data-page=Grid]:has(.roomLobby){max-width:1080px}
+#gridGame .roomLobby{grid-column:1/-1;--pad:clamp(17px,2vw,28px);text-align:left}
+#gridGame .roomLobby :is(.lobbyBanner,.listBar,h3,.roomCard,.roomCard span,.matchup){display:flex;align-items:center;gap:10px}
+#gridGame .roomLobby :is(.lobbyBanner,.listBar,.roomCard){justify-content:space-between}
+#gridGame .roomLobby :is(.lobbyBanner,.roomSetup,.roomList),#gridGame .waitingRoom{border-radius:22px;background:var(--surface);border:1px solid var(--line);padding:var(--pad);min-width:0}
+#gridGame .roomLobby .lobbyBanner,#gridGame .waitingRoom{
+  background:linear-gradient(100deg,#132621 8%,#142923ed 39%,#12282452),url(/stadium-wide.webp) center 60%/cover;
+  border-color:#a8ffd42e
+}
+#gridGame .roomLobby h2{font:500 clamp(36px,4vw,54px)/1 var(--display);letter-spacing:-.045em;margin:14px 0 6px}
+#gridGame .roomLobby p,#gridGame .roomDetails{font-size:14px;line-height:1.6;color:#c1d0ca;margin:0}
+#gridGame .lobbyBanner button,#gridGame .listBar button{background:none;border:none;color:var(--mint);padding:0;font-size:13px;min-height:34px}
+#gridGame .lobbyBanner button{margin-top:-7px}
+#gridGame .roomLobby .matchup{font:italic 500 30px var(--display);gap:20px;color:#fff;justify-content:center;white-space:nowrap;text-shadow:0 2px 8px #0006}
+#gridGame .lobbyBanner .matchup{margin-right:5%}
+#gridGame .matchup i{display:grid;place-items:center;width:clamp(72px,8vw,104px);aspect-ratio:1;border-radius:25%;font:850 clamp(42px,5vw,65px)/1 "Manrope Variable",sans-serif;color:var(--mint);transform:rotate(-11deg);background:linear-gradient(145deg,#356759,#123429);border:1px solid #aaffd88a;box-shadow:inset 0 2px 0 #ffffff30,0 5px #092921,0 12px 22px #0005}
+#gridGame .matchup i:last-child{transform:rotate(11deg);color:#ffda92;background:linear-gradient(145deg,#735634,#332718);border-color:#ffda9288;box-shadow:inset 0 2px 0 #ffffff30,0 5px #302011,0 12px 22px #0005}
+#gridGame .lobbyColumns{display:grid;grid-template-columns:2fr 3fr;gap:18px;margin-top:18px}
+#gridGame .roomLobby form{display:grid;gap:18px;margin-top:22px}
+#gridGame .roomLobby label{display:grid;gap:7px;font-size:13px;font-weight:650;min-width:0}
+#gridGame .roomLobby input{width:100%;min-width:0;height:48px;margin:0;padding:0 14px;border:1px solid #ffffff24;border-radius:11px;background:#101312;color:white;font-size:16px;font-weight:500}
+#gridGame .roomLobby input::placeholder{color:#95a09b;font-size:14px}
+#gridGame .roomTabs,#gridGame .timeOptions{display:flex;background:#0e1211;padding:4px;border-radius:14px}
+#gridGame .timeOptions{margin-top:-11px}
+#gridGame :is(.roomTabs,.timeOptions) button{flex:1;white-space:nowrap;border:none;padding:0 6px;font-size:13px;color:#acb8b3;background:transparent}
+#gridGame :is(.roomTabs,.timeOptions) button[aria-pressed=true]{background:#2c4039;color:var(--mint);box-shadow:inset 0 0 0 1px #78e5bb33}
+#gridGame .roomList{display:flex;flex-direction:column}
+#gridGame .listBar{padding-bottom:14px;border-bottom:1px solid var(--line)}
+#gridGame .listBar h3{font-size:17px;margin:0;letter-spacing:-.03em}
+#gridGame .listBar svg{color:var(--mint)}
+#gridGame .emptyRooms{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:32px 0}
+#gridGame .emptyRooms>svg{padding:14px;width:56px;height:56px;color:var(--mint);background:#78e5bb10;border-radius:50%;margin-bottom:8px}
+#gridGame .emptyRooms strong{font-size:19px}
+#gridGame .emptyRooms button,#gridGame .roomCard button{color:var(--mint);background:#78e5bb0d;border-color:#78e5bb38}
+#gridGame .emptyRooms button{margin-top:12px}
+#gridGame .roomCard{border-bottom:1px solid var(--line);padding:14px 0;font-size:13px;color:#c1d0ca;flex-wrap:wrap}
+#gridGame .roomCard span{gap:5px}
+#gridGame .waitingRoom{margin:auto;width:min(100%,640px);text-align:center;padding-block:44px;background:linear-gradient(#0c201ba8,#121a18 78%),url(/stadium-wide.webp) center/cover}
+#gridGame .waitingRoom h2{margin-top:36px}
+#gridGame .waitingRoom .roomDetails{margin:26px auto 16px}
+#gridGame .waitingRoom .roomDetails b{font-size:clamp(19px,4vw,28px);letter-spacing:.04em;user-select:all}
+#gridGame .waitingRoom .copyRoom{background:var(--mint);color:#11271e}
+#gridGame .waitingRoom .resets{display:flex;justify-content:center;max-width:320px;margin:16px auto 0}
+@media(max-width:970px){
+  #gridGame .lobbyColumns{grid-template-columns:1fr;gap:12px;margin-top:12px}
+  #gridGame .roomLobby .lobbyBanner{position:relative;background-image:linear-gradient(100deg,#12241ff7,#132620aa),url(/stadium-wide.webp)}
+  #gridGame .roomLobby .lobbyBanner .matchup{position:absolute;top:13px;right:18px;margin:0;font-size:17px;gap:8px}
+  #gridGame .lobbyBanner .matchup i{width:32px;font-size:19px}
+  #gridGame .roomLobby p{font-size:13px}
+  #gridGame .roomLobby .roomCard{display:grid;grid-template-columns:auto 1fr auto}
+  #gridGame .roomCard b{grid-column:1/3}
+  #gridGame .roomCard button{grid-area:1/3/3/4;font-size:12px;padding-inline:9px}
+  #gridGame .listBar h3{font-size:15px}
+}
+@media(max-width:380px){
+  #gridGame .roomLobby .roomCard{grid-template-columns:1fr auto}
+  #gridGame .roomCard button{grid-area:3/1/4/3}
+  #gridGame .roomLobby .listBar h3 svg{display:none}
+}
 #gridGame .roomDetails{display:grid;gap:4px}
 #gridGame .roomDetails b,#gridGame .roomCard b{font-family:monospace;font-size:16px;color:var(--accent)}
 #gridGame :is(.roomLobby,.roomDetails) [role=status]:not(:empty){display:block;color:#f3c185;margin:10px 0}

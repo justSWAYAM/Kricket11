@@ -1,0 +1,15 @@
+{
+  "uid":"cricket11","title":"Cricket11 · Operations","schemaVersion":39,
+  "time":{"from":"now-30m","to":"now"},"refresh":"15s",
+  "panels":[
+    {"id":1,"type":"stat","title":"Healthy API & gateways (expect 3)","gridPos":{"x":0,"y":0,"w":8,"h":5},"targets":[{"refId":"A","expr":"sum(up{job=~\"api|grid\"})","instant":true}]},
+    {"id":2,"type":"stat","title":"Connected players","gridPos":{"x":8,"y":0,"w":8,"h":5},"targets":[{"refId":"A","expr":"sum(cricket_grid{stat=\"sockets\"})","instant":true}]},
+    {"id":3,"type":"stat","title":"Firing alerts","gridPos":{"x":16,"y":0,"w":8,"h":5},"targets":[{"refId":"A","expr":"sum(ALERTS{alertstate=\"firing\"}) or vector(0)","instant":true}]},
+    {"id":4,"type":"timeseries","title":"API requests / sec","gridPos":{"x":0,"y":5,"w":12,"h":8},"targets":[{"refId":"A","expr":"sum by (route) (rate(cricket_http_seconds_count{job=\"api\"}[2m]))","legendFormat":"{{route}}"}]},
+    {"id":5,"type":"timeseries","title":"API p95 latency (ms)","gridPos":{"x":12,"y":5,"w":12,"h":8},"targets":[{"refId":"A","expr":"1000 * histogram_quantile(0.95,sum by(le,route)(rate(cricket_http_seconds_bucket{job=\"api\"}[2m])))","legendFormat":"{{route}}"}]},
+    {"id":6,"type":"timeseries","title":"API errors and throttling / 5 min","gridPos":{"x":0,"y":13,"w":12,"h":8},"targets":[{"refId":"A","expr":"sum by(status)(increase(cricket_http_seconds_count{status=~\"4..|5..\"}[5m]))","legendFormat":"{{status}}"}]},
+    {"id":7,"type":"timeseries","title":"Grid events / 5 min","gridPos":{"x":12,"y":13,"w":12,"h":8},"targets":[{"refId":"A","expr":"sum by(stat)(increase(cricket_grid{stat=~\"moves|timeouts|overload|errors|rateLimited\"}[5m]))","legendFormat":"{{stat}}"}]},
+    {"id":8,"type":"timeseries","title":"Memory (MiB)","gridPos":{"x":0,"y":21,"w":12,"h":8},"targets":[{"refId":"A","expr":"process_resident_memory_bytes / 1048576","legendFormat":"{{job}} {{instance}}"}]},
+    {"id":9,"type":"timeseries","title":"Gateway database queue","gridPos":{"x":12,"y":21,"w":12,"h":8},"targets":[{"refId":"A","expr":"cricket_grid{stat=\"queued\"}","legendFormat":"{{instance}}"}]}
+  ]
+}

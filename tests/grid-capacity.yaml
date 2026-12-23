@@ -43,7 +43,7 @@ services:
       - sh
       - -ec
       - |
-        sed -e 's/grid_clients 64;/grid_clients 2100;/' -e 's/rate=10r\/s/rate=500r\/s/' -e 's/burst=30 /burst=200 /' /tmp/production.conf > /etc/nginx/nginx.conf
+        sed -e 's/.*PUBLIC_HOST.*/        "127.0.0.1:13011" 1;/' -e 's/grid_clients 64;/grid_clients 2100;/' -e 's/rate=10r\/s/rate=500r\/s/' -e 's/burst=30 /burst=200 /' /tmp/production.conf > /etc/nginx/nginx.conf
         exec nginx -g 'daemon off;'
     depends_on:
       grid: {condition: service_healthy}

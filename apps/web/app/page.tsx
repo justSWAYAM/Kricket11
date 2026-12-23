@@ -3,6 +3,7 @@
 import {useEffect,useState} from "react";
 import {Games} from "./games";
 import {dailyGames} from "./daily";
+import {MysteryMark} from "./mystery-mark";
 import {Progress,useProgress} from "./progress";
 import {Profile,useAvatar} from "./profile";
 import {Admin,Feedback} from "./admin";
@@ -84,7 +85,7 @@ function App(){
     <main className={tab==="Home"?"landing":"workspace shell"} data-page={tab}>
       {tab==="Home"?<Landing go={go} scroll={scroll}/>:<>
         <div className="pageTitle">
-          <h1>{tab==="Grid"?"Cricket Grid":tab==="Daily"?"Daily challenge":tab}</h1>
+          <h1>{tab==="Mystery Player"?<><MysteryMark/>Mystery <em>Player</em></>:tab==="Grid"?"Cricket Grid":tab==="Daily"?"Daily challenge":tab}</h1>
           <button className="back" onClick={()=>go(daily?"Daily":"Home")}><ChevronLeft size={16}/>{daily?"Daily":"Home"}</button>
         </div></>}
       <Games tab={tab} daily={daily} go={go}/>

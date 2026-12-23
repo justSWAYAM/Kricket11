@@ -110,24 +110,24 @@ function buildRoom(scene:T.Scene){
   }
 
   box(scene,oak,0,0,-1,16,7,.25);
-  for(const x of [-4.65,-2,0,2,4.65]){
-    const w=x===0?2:Math.abs(x)>3?3.1:1.98;
+  for(const x of [-5.65,-3,-1,1,3,5.65]){
+    const w=Math.abs(x)>4?3.1:1.98;
     box(scene,backing,x,0,-.85,w,4.4,.08);
     box(scene,lamp,x,2.06,.26,w*.7,.039,.18);
   }
-  for(const x of [-6.2,-3.04,3.04,6.2]){
+  for(const x of [-7.2,-4.04,4.04,7.2]){
     box(scene,oak,x,0,0,.18,5.2,1.95,.026);
     box(scene,brass,x,0,.99,.022,4.62,.012);
   }
-  for(const y of [-1.75,2.25])box(scene,oak,0,y,0,13,.24,2,.035);
-  box(scene,leather,0,-2.19,.93,13,.65,.16);
-  box(scene,brass,0,-1.72,1,13,.025,.02);
-  for(const x of [-1,1])box(scene,nickel,x,.21,.94,.026,3.76,.04);
-  jersey(-4.62,"11","#008569");jersey(4.62,"07","#263f50");
-  helmet(-4.54);glove(4.17);glove(4.58);
-  for(const s of [-1,1])bat(scene,willow,s*5.45,-.33,.58,s*.19).scale.setScalar(1.42);
+  for(const y of [-1.75,2.25])box(scene,oak,0,y,0,15,.24,2,.035);
+  box(scene,leather,0,-2.19,.93,15,.65,.16);
+  box(scene,brass,0,-1.72,1,15,.025,.02);
+  for(const x of [-2,0,2])box(scene,nickel,x,.21,.94,.026,3.76,.04);
+  jersey(-5.62,"11","#008569");jersey(5.62,"07","#263f50");
+  helmet(-5.54);glove(5.17);glove(5.58);
+  for(const s of [-1,1])bat(scene,willow,s*6.45,-.33,.58,s*.19).scale.setScalar(1.42);
 
-  const cups=[-2,0,2].map((x,i)=>{
+  const cups=[-3,-1,1,3].map((x,i)=>{
     const group=new T.Group();scene.add(group);group.position.set(x,-1.18,0);
     const metal=finish(0xbac5c5,.96,.17);
     mesh(group,new T.CylinderGeometry(.57,.67,.4,56),leather,0,-.2);
@@ -144,14 +144,30 @@ function buildRoom(scene:T.Scene){
       mesh(group,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),72),metal);
       for(const s of [-1,1])tube(group,metal,[[s*.69,2,0],[s*.91,2.01,0],[s*.94,1.72,0],[s*.73,1.38,0],[s*.41,1.14,0]],.052);
       for(const [y,r] of [[2.15,.72],[2.05,.71],[.66,.14],[.4,.16]])band(group,metal,y,r);
-    }else{
+    }else if(i===2){
       for(const s of [-1,1])bat(group,metal,0,.86,s*.09,s*.57).scale.setScalar(1.05);
       mesh(group,new T.SphereGeometry(.19,30,20),metal,0,1.56);
+    }else{
+      // A cast jersey with a recessed collar and raised question mark.
+      mesh(group,new T.CylinderGeometry(.13,.37,.44,32),metal,0,.22);
+      band(group,metal,.4,.32,.045);
+      const kit=new T.Shape();
+      kit.moveTo(-.46,.42);
+      for(const [x,y] of [[.46,.42],[.46,1.5],[.61,1.25],[.84,1.49],[.59,1.99],[.24,2.14]])kit.lineTo(x,y);
+      kit.quadraticCurveTo(0,1.86,-.24,2.14);
+      for(const [x,y] of [[-.59,1.99],[-.84,1.49],[-.61,1.25],[-.46,1.5]])kit.lineTo(x,y);
+      kit.closePath();
+      mesh(group,new T.ExtrudeGeometry(kit,{depth:.18,bevelThickness:.04,bevelSize:.035,bevelSegments:4}),metal,0,0,-.09);
+      const enamel=finish(0x063f35,.18,.32);
+      tube(group,enamel,[[-.21,1.46,.14],[-.13,1.62,.14],[.1,1.63,.14],[.21,1.48,.14],[.16,1.32,.14],[.02,1.18,.14],[0,1.04,.14]],.064);
+      mesh(group,new T.SphereGeometry(.083,24,16),enamel,0,.81,.14);
+      for(const s of [-1,1])box(group,enamel,s*.69,1.49,.135,.35,.065,.025).rotation.z=s*.74;
+      box(group,enamel,0,.54,.135,.9,.044,.025);
     }
     return {group,metal};
   });
   const glass=new T.MeshBasicMaterial({transparent:true,opacity:.065,color:0xb0f5df,depthWrite:false});
-  for(const x of [-2.44,-2.13,1.51,1.72])box(scene,glass,x,.24,1,Math.abs(x)>2.3?.32:.09,3.7,.01).rotation.z=-.23;
+  for(const x of [-3.44,-3.13,2.51,2.72])box(scene,glass,x,.24,1,Math.abs(x)>3.3?.32:.09,3.7,.01).rotation.z=-.23;
   return cups;
 }
 

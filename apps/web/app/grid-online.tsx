@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {Globe,LockKeyhole,RefreshCw,Timer} from "lucide-react";
+import {ArrowLeft,ArrowRight,Copy,LockKeyhole,Radio,RefreshCw,Timer,Users} from "lucide-react";
+import {SuccessMark} from "./marks";
 import type {Board} from "@cricket/game-engine";
 
 type Card={id:string;seconds:number;locked:boolean};
@@ -11,6 +12,18 @@ type Room={
 };
 export type Live={room:Room;ready:boolean;move:(cell:number,player:string)=>void};
 const storage="grid:seat";
+
+function Matchup(){
+  return <div className="matchup" aria-hidden="true"><i>X</i>vs<i>O</i></div>;
+}
+
+function Invite({code}:{code:string}){
+  const [status,setStatus]=useState("");
+  return <button className="copyRoom" onClick={async()=>{
+    try{await navigator.clipboard.writeText(code);setStatus("Copied")}
+    catch{setStatus("Select the ID above to copy it")}
+  }}>{status==="Copied"?<SuccessMark size={18}/>:<Copy size={16}/>}<span aria-live="polite">{status||"Copy room ID"}</span></button>;
+}
 
 export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React.ReactNode,resets:React.ReactNode)=>React.ReactNode}){
   const socket=useRef<WebSocket|null>(null);
@@ -27,6 +40,8 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
   const [connected,setConnected]=useState(false);
   const token=useRef("");
   const pending=useRef(false);
+  const secretInput=useRef<HTMLInputElement>(null);
+  const [listed,setListed]=useState(false);
   function send(data:object){
     const ws=socket.current;
     if(!ws||ws.readyState!==1||pending.current)return;
@@ -63,11 +78,11 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
           setRoom({...data,deadline:data.deadline?Date.now()+data.deadline-data.stamp:0});
           setPassword("");
         }else if(data.type==="list"){
-          setRooms(data.rooms);setNext(data.next);
+          setRooms(data.rooms);setNext(data.next);setListed(true);
         }else if(data.type==="left"){
           sessionStorage.removeItem(storage);
           setRoom(undefined);setId("");setPassword("");setCreating(false);
-          setRooms([]);setNext(null);setBefore(undefined);
+          setRooms([]);setNext(null);setBefore(undefined);setListed(false);
           if(!data.error)send({type:"list"});
         }
       };
@@ -81,12 +96,12 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
     return ()=>{stopped=true;clearTimeout(timer);socket.current?.close()};
   },[]);
   useEffect(()=>{
-    if(room||creating||id||before||error)return;
+    if(room||before||error||id||password)return;
     const timer=setInterval(()=>{
       if(!document.hidden&&!pending.current)send({type:"list"});
     },8000);
     return ()=>clearInterval(timer);
-  },[room,creating,id,before,error]);
+  },[room,before,error,id,password]);
   const notice=<span role="status">{!connected?"Connecting…":error}</span>;
   if(room){
     const leave=<div className="resets">
@@ -97,9 +112,11 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
     </div>;
     const details=<div className="roomDetails"><b>Room {room.id}</b>
       <span>You’re {room.mark} · {room.seconds}s for the board</span>{notice}</div>;
-    if(!room.deadline)return <section className="roomLobby">
-      <h2>Waiting for a player</h2>{details}
-      <p>Share the room ID or wait for someone to join from the list. The countdown starts when they join.</p>
+    if(!room.deadline)return <section className="roomLobby waitingRoom">
+      <Matchup/>
+      <h2>Waiting for a player</h2>
+      <p>Share your ID or wait for someone to join from the lobby.<br/>The countdown starts when they join.</p>
+      {details}<Invite code={room.id}/>
       {leave}</section>;
     const move=(cell:number,player:string)=>send({type:"move",cell,player,revision:room.revision});
     return play({room,move,ready},details,leave);
@@ -108,36 +125,57 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
     token.current=crypto.randomUUID();
     send({type:"join",id:code,password:secret,token:token.current});
   }
+  function mode(create:boolean){
+    setCreating(create);setError("");setPassword("");
+  }
+  function focusSetup(timer=false){
+    requestAnimationFrame(()=>{
+      const input=secretInput.current;
+      (timer?input?.form?.querySelector("input"):input)?.focus();
+    });
+  }
   return <section className="roomLobby">
-    <header><h2><Globe size={21}/> Online rooms</h2><button onClick={back}>Back to Grid</button></header>
-    <p>Take turns as X and O. Three in a row wins. One clock covers all nine squares. If time runs out on your turn, you lose.</p>
-    <header>{["Join room","Create room"].map((label,i)=>
-      <button key={label} aria-pressed={creating===!!i} onClick={()=>{setCreating(!!i);setError("");setPassword("")}}>{label}</button>)}</header>
+    <div className="lobbyBanner">
+      <div><button onClick={back}><ArrowLeft size={15}/>Back to Grid</button>
+        <h2>Online rooms</h2>
+        <p>Take turns as X and O. Get three in a row to win.<br/>One shared clock. Run out of time on your turn and you lose.</p>
+      </div><Matchup/>
+    </div>
+    <div className="lobbyColumns">
+    <div className="roomSetup">
+    <div className="roomTabs">{["Join room","Create room"].map((label,i)=>
+      <button key={label} aria-pressed={creating===!!i} onClick={()=>mode(!!i)}>{label}</button>)}</div>
     <form onSubmit={e=>{
       e.preventDefault();
       if(!creating)return join(id,password);
       token.current=crypto.randomUUID();
       send({type:"create",token:token.current,seconds:Number(seconds),password});
     }}>
-      {creating?<label>Board timer (30–240s)<input required type="number" min="30" max="240" value={seconds} onChange={e=>setSeconds(e.target.value)}/></label>:
-        <label>Room ID<input required pattern="[A-F0-9]{10}" maxLength={10} value={id} onChange={e=>setId(e.target.value.trim().toUpperCase())}/></label>}
-      <label>Password (optional)<input type="password" autoComplete="off" maxLength={64} value={password} onChange={e=>setPassword(e.target.value)}/></label>
-      <button disabled={!ready}>{creating?"Create":"Join"}</button>
+      {creating?<><label>Board timer (30–240s)<input required type="number" min="30" max="240" value={seconds} onChange={e=>setSeconds(e.target.value)}/></label>
+        <div className="timeOptions">{["60","90","150","240"].map(s=><button type="button" key={s} aria-pressed={seconds===s} onClick={()=>setSeconds(s)}>{s}s</button>)}</div></>:
+        <label>Room ID<input required pattern="[A-F0-9]{10}" title="10 characters, A–F or 0–9" placeholder="Enter 10-character ID" autoComplete="off" maxLength={10} value={id} onChange={e=>setId(e.target.value.trim().toUpperCase())}/></label>}
+      <label>Password (optional)<input ref={secretInput} type="password" placeholder={creating?"Leave blank for an open room":"For locked rooms only"} autoComplete="off" maxLength={64} value={password} onChange={e=>setPassword(e.target.value)}/></label>
+      <button className="startRound" disabled={!ready}>{creating?"Create":"Join"}<ArrowRight size={18}/></button>
     </form>
     {notice}
-    {!creating&&<>
-      <header><b>Available rooms</b><button disabled={!ready} onClick={()=>{setBefore(undefined);send({type:"list",fresh:true})}}><RefreshCw size={15}/> Refresh</button></header>
-      {ready&&!rooms.length&&<p>No rooms waiting. Create one to play.</p>}
+    </div>
+    <div className="roomList">
+      <div className="listBar"><h3><Radio size={19}/>Available rooms</h3><button disabled={!ready} onClick={()=>{setBefore(undefined);send({type:"list",fresh:true})}}><RefreshCw size={15}/> Refresh</button></div>
+      {!rooms.length&&<div className="emptyRooms"><Users size={26}/>
+        <strong>{!connected?"Connecting…":error&&!listed?"Lobby unavailable":!listed?"Finding rooms…":"No rooms waiting"}</strong>
+        {listed&&connected&&<><p>Host a match and invite a friend.</p>
+          {!creating&&<button onClick={()=>{mode(true);focusSetup(true)}}>Host a match <ArrowRight size={15}/></button>}</>}
+      </div>}
       {rooms.map(card=><div className="roomCard" key={card.id}>
         <b>{card.id}</b><span><Timer size={16}/> {card.seconds}s</span>
         <span>{card.locked?<><LockKeyhole size={15}/> Locked</>:"Open"}</span>
         <button disabled={!ready} onClick={()=>{
           if(!card.locked)return join(card.id,"");
-          setId(card.id);setPassword("");setError("");
-          document.querySelector<HTMLInputElement>(".roomLobby input[type=password]")?.focus();
+          mode(false);setId(card.id);
+          focusSetup();
         }}>{card.locked?"Enter password":"Join"}</button>
       </div>)}
       {next&&<button disabled={!ready} onClick={()=>{setBefore(next);send({type:"list",before:next})}}>Next rooms →</button>}
-    </>}
+    </div></div>
   </section>;
 }

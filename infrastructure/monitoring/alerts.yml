@@ -1,0 +1,19 @@
+groups:
+  - name: cricket11
+    rules:
+      - alert: CricketAPIUnavailable
+        expr: up{job="api"} == 0 or absent(up{job="api"})
+        for: 1m
+      - alert: GridRedundancyLost
+        expr: (sum(up{job="grid"}) or vector(0)) < 2
+        for: 1m
+      - alert: GridListenerOffline
+        expr: cricket_grid{stat="listener"} == 0
+        for: 1m
+      - alert: GridOverloaded
+        expr: increase(cricket_grid{stat="overload"}[5m]) > 0
+      - alert: CricketServerErrors
+        expr: sum(increase(cricket_http_seconds_count{job="api",status=~"5.."}[5m])) > 10
+        for: 1m
+      - alert: CricketRateLimitSpike
+        expr: sum(increase(cricket_http_seconds_count{status="429"}[5m])) > 30 or sum(increase(cricket_grid{stat="rateLimited"}[5m])) > 30

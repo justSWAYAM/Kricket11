@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     expect(pick).to_have_value("SA")
     assert page.evaluate("scrollY")==y
     page.mouse.wheel(0,-90)
-    page.wait_for_function("y=>scrollY<y",arg=y,timeout=3000)
+    page.wait_for_function("(y) => scrollY<y",arg=y,timeout=3000)
     expect(pick).to_have_value("SA")
     assert page.evaluate("document.documentElement.scrollWidth===innerWidth")
     page.reload()

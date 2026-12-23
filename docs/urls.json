@@ -4,19 +4,23 @@
     "web": "http://localhost:3011",
     "developmentWeb": "http://localhost:3000",
     "api": "http://localhost:4011",
-    "composeInternalApi": "http://api:4011"
+    "gridGateway": "http://localhost:4012",
+    "gridWebSocket": "ws://localhost:3011/grid-live",
+    "composeInternalApi": "http://api:4011",
+    "prometheus": "http://127.0.0.1:9090",
+    "grafana": "http://127.0.0.1:3012"
   },
-  "routing": "The web app serves one document at /. Game and account views are case-sensitive URL fragments. /grid and /top10 are not registered paths. Replace the web origin for other deployments.",
+  "routing": "The web app serves one document at /. Game and account views are case-sensitive URL fragments. /grid and /top10 are not registered paths. Replace the web origin and WebSocket scheme for other deployments. The ingress only accepts the exact Host derived from WEB_ORIGIN.",
   "pages": [
     {"name":"Home","url":"http://localhost:3011/"},
-    {"name":"Cricket Grid","url":"http://localhost:3011/#Grid","modes":["Easy","Hard","Classic","Local multiplayer"]},
+    {"name":"Cricket Grid","url":"http://localhost:3011/#Grid","modes":["Easy","Hard","Classic","Local multiplayer","Online rooms"]},
     {"name":"Top 10","url":"http://localhost:3011/#Top%2010","modes":["Easy","Hard"]},
     {"name":"Higher or Lower","url":"http://localhost:3011/#Higher%20or%20Lower","includes":["Streak sharing dialog"]},
-    {"name":"Daily challenge","url":"http://localhost:3011/#Daily"},
+    {"name":"Daily challenge","url":"http://localhost:3011/#Daily","includes":["Cricket Grid","Mystery Player","Top 10","Higher or Lower"]},
     {"name":"Player stats","url":"http://localhost:3011/#Player%20stats"},
     {"name":"Profile","url":"http://localhost:3011/#Profile","includes":["Login","Register","Guest import","Sync","History"]},
     {"name":"Feedback","url":"http://localhost:3011/#Feedback"},
-    {"name":"Admin","url":"http://localhost:3011/#Admin","access":"Admin account only"}
+    {"name":"Admin","url":"http://localhost:3011/#Admin","access":"Signed-in admin account only"}
   ],
   "homeSections": [
     {"name":"Games","url":"http://localhost:3011/#games"},
@@ -28,34 +32,51 @@
     {"name":"OAuth failure, redirects to Profile","url":"http://localhost:3011/?login=failed"}
   ],
   "apiNotes": [
-    "Use the same-origin /api/ URLs in the browser. The proxy removes /api before forwarding to Fastify. /health is backend-only.",
-    "POST requests require application/json. A supplied Origin must match WEB_ORIGIN. Authenticated requests use the session cookie scoped to /api.",
-    "The list covers explicitly registered application methods. Framework-generated HEAD/OPTIONS, build chunks and transient blob URLs are not independent application endpoints.",
-    "Grid, Top 10 and Higher or Lower use /api/games and local gameplay. Only Daily has a per-answer endpoint."
+    "Use the same-origin /api/ URLs in the browser. The Next proxy removes /api before forwarding to Fastify and only permits the exact methods listed below. /health and /metrics are backend-only.",
+    "POST requests require application/json, a matching Origin when the request supplies one (always over HTTPS) and an optional /api-scoped httpOnly SameSite=Lax session cookie.",
+    "Ingress limits per client IP: site 40r/s (burst 120), API 12r/s (burst 40), auth routes 20r/m (burst 12), WebSocket upgrades 10r/s (burst 30), 48 web connections and 64 WebSocket connections. Bodies are capped at 32 KiB and timeouts are 10-15 seconds.",
+    "Fastify adds a 240 requests/minute/IP global API limit, with stricter route limits shown below. Limits are enforced with the real client IP from the trusted ingress and reject excess requests with 429.",
+    "Only registered application methods are listed. Framework HEAD handling, build chunks and transient worker URLs are not separate endpoints. Retired /api/daily and /api/daily/answer routes are not registered.",
+    "Security headers are sent on every ingress response: CSP with per-request nonce and frame-ancestors 'none', X-Frame-Options DENY, nosniff, strict-origin referrer, same-origin CORP/COOP, permissions policy and HSTS. No CORS headers are granted."
   ],
   "api": [
-    {"method":"GET","url":"http://localhost:3011/api/games","backend":"http://localhost:4011/games","access":"public","purpose":"IST game pack, players, Grid, Top 10, streak decks and paused games","optionalHeader":"If-None-Match"},
-    {"method":"GET","url":"http://localhost:3011/api/players","backend":"http://localhost:4011/players","access":"public","query":{"q":"Player name or alias, 2–60 characters"},"example":"http://localhost:3011/api/players?q=Kohli","purpose":"Up to 12 IPL career stats results"},
-    {"method":"GET","url":"http://localhost:3011/api/daily","backend":"http://localhost:4011/daily","access":"public, optional session","purpose":"Daily puzzle and any saved answer"},
-    {"method":"POST","url":"http://localhost:3011/api/daily/answer","backend":"http://localhost:4011/daily/answer","access":"public, optional session","body":{"day":"YYYY-MM-DD","choice":"higher | lower"},"purpose":"Grade the daily answer and retain first account attempt"},
-    {"method":"GET","url":"http://localhost:3011/api/me","backend":"http://localhost:4011/me","access":"public, optional session","purpose":"Session, Google availability and latest 500 results"},
-    {"method":"POST","url":"http://localhost:3011/api/auth/register","backend":"http://localhost:4011/auth/register","access":"public","body":{"username":"3–32 letters, digits or underscores","password":"10–128 characters","avatar":"optional avatar ID","favoriteTeam":"optional team code or null"},"purpose":"Create account and session"},
-    {"method":"POST","url":"http://localhost:3011/api/profile","backend":"http://localhost:4011/profile","access":"signed in","body":{"accountId":"current account ID","username":"3–32 letters, digits or underscores","avatar":"tiger | penguin | fox | panda | koala","favoriteTeam":"team or country code, or null"},"purpose":"Complete Google onboarding or update profile"},
-    {"method":"POST","url":"http://localhost:3011/api/auth/login","backend":"http://localhost:4011/auth/login","access":"public","body":{"username":"string","password":"string"},"purpose":"Start session"},
-    {"method":"POST","url":"http://localhost:3011/api/auth/logout","backend":"http://localhost:4011/auth/logout","access":"optional session","body":{},"purpose":"Clear session"},
-    {"method":"GET","url":"http://localhost:3011/api/auth/google","backend":"http://localhost:4011/auth/google","access":"public when Google OAuth is configured","purpose":"Start Google sign-in"},
-    {"method":"GET","url":"http://localhost:3011/api/auth/google/callback","backend":"http://localhost:4011/auth/google/callback","access":"Google redirect and matching OAuth cookie","query":{"code":"authorization code","state":"OAuth state"},"purpose":"Verify sign-in and redirect to login outcome"},
-    {"method":"POST","url":"http://localhost:3011/api/sync","backend":"http://localhost:4011/sync","access":"signed in","body":{"accountId":"current account ID","rows":[{"key":"UUID","day":"YYYY-MM-DD","playedAt":"ISO UTC datetime","game":"Grid | Hard Grid | Multiplayer | Top 10 | Hard Top 10 | Higher or Lower","score":"integer","total":"integer","detail":"string up to 60 characters"}]},"purpose":"Upload 1–100 practice results per batch, including guest imports"},
-    {"method":"POST","url":"http://localhost:3011/api/feedback","backend":"http://localhost:4011/feedback","access":"public","body":{"game":"1–40 characters","message":"1–1000 characters"},"purpose":"Submit feedback"},
-    {"method":"GET","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Settings, feedback, scheduled puzzles and account count"},
-    {"method":"POST","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Send one action","bodyVariants":[
-      {"type":"pause","game":"Grid | Top 10 | Higher or Lower | Daily","paused":"boolean"},
+    {"method":"GET","url":"http://localhost:3011/api/games","backend":"http://localhost:4011/games","access":"public","purpose":"IST game pack, players, Grid, Top 10, streak decks, Mystery Player catalog and paused games","optionalHeader":"If-None-Match","limits":"global API limit; ETag revalidation"},
+    {"method":"GET","url":"http://localhost:3011/api/players","backend":"http://localhost:4011/players","access":"public","query":{"q":"Player name or alias, 2–60 characters"},"example":"http://localhost:3011/api/players?q=Kohli","purpose":"Up to 12 IPL career stats results","limits":"global API limit"},
+    {"method":"GET","url":"http://localhost:3011/api/mystery","backend":"http://localhost:4011/mystery","access":"public, optional session or mystery guest cookie","purpose":"Restore today's Mystery Player run, guesses and revealed answer; creates a guest cookie when missing","limits":"global API limit"},
+    {"method":"POST","url":"http://localhost:3011/api/mystery","backend":"http://localhost:4011/mystery","access":"public, optional session or mystery guest cookie","body":{"day":"YYYY-MM-DD","round":"positive integer","budget":"10 | 20 | 100","player":"player ID from the catalog","accountId":"current account ID or null for guest"},"purpose":"Submit one guess; serialized per owner and day, sets budget on first guess, records one account win","limits":"120/minute/IP"},
+    {"method":"GET","url":"http://localhost:3011/api/me","backend":"http://localhost:4011/me","access":"public, optional session","purpose":"Session, Google availability and latest 500 results","limits":"global API limit"},
+    {"method":"POST","url":"http://localhost:3011/api/auth/register","backend":"http://localhost:4011/auth/register","access":"public","body":{"username":"3–32 letters, digits or underscores","password":"10–128 characters","avatar":"optional avatar ID","favoriteTeam":"optional team code or null"},"purpose":"Create a non-admin account and session; database trigger blocks API self-elevation","limits":"20/minute"},
+    {"method":"POST","url":"http://localhost:3011/api/profile","backend":"http://localhost:4011/profile","access":"signed in","body":{"accountId":"current account ID","username":"3–32 letters, digits or underscores","avatar":"tiger | penguin | fox | panda | koala","favoriteTeam":"team or country code, or null"},"purpose":"Complete Google onboarding or update profile; accountId must match the session","limits":"20/minute"},
+    {"method":"POST","url":"http://localhost:3011/api/auth/login","backend":"http://localhost:4011/auth/login","access":"public","body":{"username":"string","password":"string"},"purpose":"Start session with constant-cost scrypt verification","limits":"20/minute plus ingress auth limit"},
+    {"method":"POST","url":"http://localhost:3011/api/auth/logout","backend":"http://localhost:4011/auth/logout","access":"optional session","body":{},"purpose":"Delete the stored session and clear the cookie","limits":"ingress auth and global API limits"},
+    {"method":"GET","url":"http://localhost:3011/api/auth/google","backend":"http://localhost:4011/auth/google","access":"public when Google OAuth is configured","purpose":"Start Google OAuth with PKCE, state and nonce cookies","limits":"20/minute"},
+    {"method":"GET","url":"http://localhost:3011/api/auth/google/callback","backend":"http://localhost:4011/auth/google/callback","access":"Google redirect and matching OAuth cookie","query":{"code":"authorization code","state":"OAuth state"},"purpose":"Verify state, nonce, verified email and token audience, then redirect to login outcome","limits":"20/minute"},
+    {"method":"POST","url":"http://localhost:3011/api/sync","backend":"http://localhost:4011/sync","access":"signed in","body":{"accountId":"current account ID","rows":[{"key":"UUID","day":"YYYY-MM-DD","playedAt":"ISO UTC datetime","game":"Grid | Hard Grid | Multiplayer | Top 10 | Hard Top 10 | Higher or Lower","score":"integer","total":"integer","detail":"string up to 60 characters"}]},"purpose":"Upload 1–100 validated practice results per batch, including guest imports; duplicate keys are ignored","limits":"30/minute; 32 KiB body"},
+    {"method":"POST","url":"http://localhost:3011/api/feedback","backend":"http://localhost:4011/feedback","access":"public","body":{"game":"1–40 characters","message":"1–1000 characters"},"purpose":"Submit feedback","limits":"5/minute"},
+    {"method":"GET","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Settings, latest feedback, account count, today's Mystery Player runs and open Grid rooms","limits":"global API limit"},
+    {"method":"POST","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Apply one audited admin action and refresh the API game pack cache","limits":"30/minute","bodyVariants":[
+      {"type":"pause","game":"Grid | Online Grid | Top 10 | Higher or Lower | Mystery Player | Daily","paused":"boolean"},
       {"type":"alias","id":"8-character lowercase hexadecimal player ID","alias":"up to 60 characters, empty to clear"},
       {"type":"top","level":"easy | hard","metric":"runs | wickets | catches | sixes | fours | empty to clear"},
-      {"type":"feedback","id":"feedback UUID","resolved":"boolean"},
-      {"type":"schedule","day":"future YYYY-MM-DD","first":"player ID","second":"player ID","metric":"runs | wickets | catches | sixes | fours"}
+      {"type":"feedback","id":"feedback UUID","resolved":"boolean"}
     ]},
-    {"method":"GET","url":null,"backend":"http://localhost:4011/health","access":"backend only","purpose":"Database and cricket data readiness"}
+    {"method":"GET","url":null,"backend":"http://localhost:4011/health","access":"Docker healthcheck and operator only","purpose":"Database and cricket data readiness"},
+    {"method":"GET","url":null,"backend":"http://localhost:4011/metrics","access":"private Docker network monitoring only","purpose":"Prometheus metrics for API requests, latency, errors and Node process"},
+    {"method":"GET","url":null,"backend":"http://localhost:4012/health","access":"Docker healthcheck and operator only","purpose":"Grid gateway database readiness"},
+    {"method":"GET","url":null,"backend":"http://localhost:4012/metrics","access":"private Docker network monitoring only","purpose":"Prometheus metrics for Grid sockets, rooms, moves, timeouts, errors, throttling, overload and DB queue"}
+  ],
+  "websocket": {
+    "method":"GET",
+    "url":"ws://localhost:3011/grid-live",
+    "backend":"Ingress to two Grid gateway replicas on port 4012",
+    "access":"Browser clients with Origin exactly matching WEB_ORIGIN",
+    "limits":"10 upgrades/second burst 30 per IP, 64 connections/IP, 500 upgrades/second/gateway, 5000 sockets/gateway, 1024-byte message cap, no compression, 30 messages/10s per socket, 30 controls/15s per socket, 15-second server heartbeat and 20ms state sync",
+    "messages":["list","create","join","resume","move","leave"],
+    "controls":"Rejects missing or foreign Origin, non-WebSocket methods/upgrades, binary frames, invalid JSON/schema, oversized payloads, >64 KiB outbound buffering and requests while a socket's previous request is in flight; scrypt password hashing is capped at four concurrent operations; admission pauses when the DB queue reaches 256."
+  },
+  "monitoring": [
+    {"service":"Prometheus","url":"http://127.0.0.1:9090","targets":["api:4011/metrics","grid:4012/metrics (all replicas via Docker DNS)"],"alerts":["CricketAPIUnavailable","GridRedundancyLost","GridListenerOffline","GridOverloaded","CricketServerErrors","CricketRateLimitSpike"]},
+    {"service":"Grafana","url":"http://127.0.0.1:3012","access":"Admin login from GRAFANA_PASSWORD_FILE","dashboard":"Cricket11 · Operations (provisioned, 9 panels)","datasource":"Cricket11 Prometheus (provisioned)","notes":"Both ports bind to 127.0.0.1 only; anonymous access and signup are disabled."}
   ],
   "external": [
     {"method":"GET","url":"https://accounts.google.com/o/oauth2/v2/auth","purpose":"Google authorization"},
@@ -69,7 +90,7 @@
   "publicAssets": {
     "avatars":["avatars/tiger.webp","avatars/penguin.webp","avatars/fox.webp","avatars/panda.webp","avatars/koala.webp"],
     "base":"http://localhost:3011/",
-    "images":["cabinet.webp","compare.webp","dusk.webp","grain.webp","grid.webp","ground.webp","pavilion.webp","red-ball.webp","ten.webp"],
+    "images":["cabinet.webp","compare.webp","dusk.webp","grain.webp","grid.webp","ground.webp","pavilion.webp","red-ball.webp","ten.webp","stadium-wide.webp","stadium-square.webp","stadium-tall.webp","stadium-ribbon.webp"],
     "badgePattern":"http://localhost:3011/badges/{code}.webp",
     "badgeCodes":["AFG","AUS","BAN","CSK","DC","DQ","ENG","GL","GT","IND","KKR","KTK","LSG","MI","NZ","PBKS","PWI","RCB","RPSG","RR","SA","SL","SRH","WI"]
   }

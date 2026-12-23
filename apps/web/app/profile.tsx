@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {TeamRing,teams} from "./team-ring";
-import {ArrowRight,Hand,Check} from "lucide-react";
+import {ArrowRight,Hand} from "lucide-react";
+import {SuccessMark} from "./marks";
 import {request,Results,useProgress} from "./progress";
 import {Segments} from "./segments";
 import type {ScrollDriver} from "./scroll";
@@ -183,7 +184,7 @@ export function Profile({scroll,play,showResults}:{scroll:ScrollDriver;play:()=>
             {!user&&google&&<><span>or</span><GoogleLogin/></>}
           </div>
           {error&&<p role="alert">{error}</p>}
-          {saved&&<span role="status"><Check size={15}/> Profile saved</span>}
+          {saved&&<span role="status"><SuccessMark size={18}/> Profile saved</span>}
         </form>
         {user?<div className="profileTools">
           <button disabled={busy} onClick={()=>sync()}>Sync</button>

@@ -39,7 +39,7 @@ const limited={config:{rateLimit:{max:20,timeWindow:"1 minute"}}};
 export function accounts(api:FastifyInstance,db:PrismaClient){
   api.addHook("onRequest",async(req,reply)=>{
     if(req.method==="POST"&&(
-      req.headers.origin&&req.headers.origin!==origin||
+      (cookie.secure||req.headers.origin!==undefined)&&req.headers.origin!==origin||
       req.headers["content-type"]?.split(";")[0]!=="application/json"
     ))return reply.code(403).send({error:"Invalid origin or content type"});
     if(req.url!=="/games")reply.header("Cache-Control","private, no-store");
@@ -144,7 +144,7 @@ export function accounts(api:FastifyInstance,db:PrismaClient){
       throw e;
     }
   });
-  api.post("/sync",{bodyLimit:32768},async(req,reply)=>{
+  api.post("/sync",{bodyLimit:32768,config:{rateLimit:{max:30,timeWindow:"1 minute"}}},async(req,reply)=>{
     const user=await identity(req);
     if(!user)return reply.code(401).send({error:"Sign in again"});
     const input=z.object({accountId:z.literal(user.id),rows:z.array(practice).min(1).max(100)}).safeParse(req.body);
@@ -152,7 +152,7 @@ export function accounts(api:FastifyInstance,db:PrismaClient){
     const result=await db.result.createMany({data:input.data.rows.map(r=>({...r,accountId:user.id})),skipDuplicates:true});
     return {added:result.count};
   });
-  api.post("/feedback",limited,async(req,reply)=>{
+  api.post("/feedback",{config:{rateLimit:{max:5,timeWindow:"1 minute"}}},async(req,reply)=>{
     const input=z.object({game:z.string().trim().min(1).max(40),message:z.string().trim().min(1).max(1000)}).safeParse(req.body);
     if(!input.success)return reply.code(400).send({error:"Enter feedback (up to 1000 characters)"});
     await db.feedback.create({data:input.data});

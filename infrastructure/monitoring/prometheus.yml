@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files: [/etc/prometheus/alerts.yml]
+scrape_configs:
+  - job_name: api
+    static_configs:
+      - targets: ["api:4011"]
+  - job_name: grid
+    dns_sd_configs:
+      - names: [grid]
+        type: A
+        port: 4012
+        refresh_interval: 15s

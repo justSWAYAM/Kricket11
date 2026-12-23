@@ -1,4 +1,5 @@
 "use client";
+import {PlayerSlot,SuccessMark} from "./marks";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {cellsFor,makeGrid,solution,winner,TEAMS,NATIONALITIES,HARD_METRICS,type Pack,type Board} from "@cricket/game-engine";
 import {Picker,type Index} from "./players";
@@ -44,7 +45,7 @@ export function Grid({pack,index,daily}:Props){
   const settings=<>
       <div className="railTitle"><SlidersHorizontal size={17}/>Settings</div>
       <div className="switches">
-        {!daily&&<button onClick={()=>setOnline(true)}><Users size={16}/> Online rooms</button>}
+        {!daily&&<button disabled={pack.disabled.includes("Online Grid")} onClick={()=>setOnline(true)}><Users size={16}/> {pack.disabled.includes("Online Grid")?"Online paused":"Online rooms"}</button>}
         <Difficulty hard={hard} change={next=>difficulty(next?0:-1)}/>
         {!daily&&<Segments aria-label="Players" value={multi?"multi":"solo"} onValueChange={v=>mode(v==="multi")}
           options={[{value:"solo",label:"Classic",icon:<UserRound size={15}/>},
@@ -189,7 +190,7 @@ function Play({board,pack,index,multi,seconds,names,timed,invalid,onStart,settin
       <tbody>{board.rows.map((code,r)=><tr key={code}><th><Badge code={code}/></th>
         {board.cols.map((col,c)=>{
           const i=r*3+c,m=moves[i];
-          return <td key={col}>{m?<><b>{m.mark}</b> {index.name(m.id)}</>:
+          return <td key={col}>{m?<><b>{m.mark==="✓"?<SuccessMark label="Correct"/>:m.mark}</b> {index.name(m.id)}</>:
             <button disabled={!active||!!selected&&!choices.includes(i)} aria-pressed={target===i}
               className={choices.includes(i)?"place":""} onClick={()=>{
                 if(selected){place(i,selected);return}
@@ -206,7 +207,7 @@ function Play({board,pack,index,multi,seconds,names,timed,invalid,onStart,settin
                 const next=targets[(targets.indexOf(i)+Math.sign(step)+targets.length)%targets.length];
                 table.current?.querySelectorAll("td")[next].querySelector("button")?.focus();
               }}
-              aria-label={`${code} × ${col}`}>{choices.includes(i)?"Place":"+"}</button>}</td>;
+              aria-label={`${code} × ${col}`}>{choices.includes(i)?"Place":<PlayerSlot/>}</button>}</td>;
         })}</tr>)}</tbody></table>
     {result==="Finished"&&moves.every(m=>m?.mark==="✓")&&<Victory score={9}/>}
     </div>

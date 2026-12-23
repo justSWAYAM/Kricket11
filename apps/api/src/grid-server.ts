@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import type {Pack} from "@cricket/game-engine";
 import {gridRooms} from "./rooms.js";
+import {metrics} from "./metrics.js";
 
 const {DATABASE_URL,API_ORIGIN}=process.env;
 if(!DATABASE_URL||!API_ORIGIN)throw Error("DATABASE_URL and API_ORIGIN are required");
@@ -28,9 +29,10 @@ async function pack(){
   return pending??=refresh().finally(()=>{pending=undefined});
 }
 
-const gateway=Fastify({logger:true,disableRequestLogging:true,bodyLimit:1024});
-await gateway.register(rateLimit,{global:false});
-const health=await gridRooms(gateway,DATABASE_URL,pack);
+const gateway=Fastify({logger:true,disableRequestLogging:true,bodyLimit:1024,requestTimeout:10000,
+  trustProxy:process.env.TRUST_INGRESS==="true"?(_address,hop)=>hop===0:false});
+await gateway.register(rateLimit,{max:120,timeWindow:"1 minute"});
+const health=await gridRooms(gateway,DATABASE_URL,pack,metrics(gateway));
 gateway.get("/health",health);
 for(const signal of ["SIGINT","SIGTERM"])process.once(signal,()=>void gateway.close());
 await gateway.listen({port:4012,host:"0.0.0.0"});
