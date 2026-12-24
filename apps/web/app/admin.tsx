@@ -4,7 +4,7 @@ import type {Pack} from "@cricket/game-engine";
 import {request} from "./progress";
 import {GlassButton} from "./liquid-glass/glass-button";
 
-const games=["Grid","Online Grid","Top 10","Higher or Lower","Mystery Player","Daily"];
+const games=["Grid","Online Grid","Top 10","Higher or Lower","Mystery Player","Daily","Chase Master"];
 const metrics=["runs","wickets","catches","sixes","fours"].map(m=><option key={m}>{m}</option>);
 type Dashboard={
   users:number;settings:Record<string,string>;mysteryRuns:number;rooms:number;day:string;

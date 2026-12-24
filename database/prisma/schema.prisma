@@ -7,6 +7,15 @@ datasource db {
   schemas = ["app"]
 }
 
+model ChaseMatch {
+  id String @id
+  owner String?
+  state Json
+  expires DateTime @db.Timestamptz(6)
+  @@index([expires])
+  @@schema("app")
+}
+
 model MysteryDay {
   day String @id
   scores Json

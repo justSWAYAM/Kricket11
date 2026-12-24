@@ -10,9 +10,9 @@ const Context=createContext({session:guest,history:[] as Entry[],status:"",ready
   record:(_entry:Entry)=>{},sync:async(_importGuest=false)=>{}});
 export const useProgress=()=>useContext(Context);
 
-export async function request<T>(path:string,body?:unknown):Promise<T>{
+export async function request<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>{
   const r=await fetch("/api/"+path,body===undefined?{cache:"no-store"}:
-    {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+    {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),signal});
   const data=await r.json();
   if(!r.ok)throw Error(data.error||"Request failed");
   return data;
@@ -121,6 +121,7 @@ export function Results(){
     <p>{history.length?"Last 500 results · IST":"Finish a game to see your scores here."}</p>
     {[...new Set(history.map(r=>r.game))].map(game=>{
       const list=history.filter(r=>r.game===game);
+      if(game==="Chase Master")return <div className="summaryRow" key={game}><strong>{game}</strong><span>{list.length} played · {list.filter(r=>r.score===1).length} won</span></div>;
       if(game==="Higher or Lower")return <div className="summaryRow" key={game}><strong>{game}</strong><span>{list.length} played · Best streak {bestRun(list)}</span></div>;
       return <div className="summaryRow" key={game}><strong>{game}</strong><span>{list.length} played · {list.reduce((n,r)=>n+r.score,0)}/{list.reduce((n,r)=>n+r.total,0)} points</span></div>;
     })}

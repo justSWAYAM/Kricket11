@@ -206,7 +206,7 @@ async function teamFascia(scene:T.Scene){
 
 let view:GroundView;
 let refresh:(()=>void)|undefined;
-async function enterGround(canvas:OffscreenCanvas,ribbon:boolean){
+async function enterGround(canvas:OffscreenCanvas,ribbon:boolean,crease=false){
   canvas.addEventListener("webglcontextlost",()=>self.postMessage("fallback"));
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.1,400);
@@ -248,6 +248,7 @@ async function enterGround(canvas:OffscreenCanvas,ribbon:boolean){
     }
     camera.position.set(Math.sin(lift*1.9)*40+pan*(1-p)*exit,1.7+2*t+lift*lift*54,88-61*t-lift*35);
     camera.lookAt(0,1.7+10*t*(1-lift),-10*(1-lift));
+    if(crease){camera.position.set(0,2,0);camera.lookAt(25,6,0)}
     renderer.render(scene,camera);
     if(!ready){ready=true;self.postMessage("ready")}
     if(!view.open){last=0;return}
@@ -267,13 +268,14 @@ async function enterGround(canvas:OffscreenCanvas,ribbon:boolean){
 let spin:BallView;
 let updateBall:((state:BallView)=>void)|undefined;
 type Opening=GroundView&{canvas:OffscreenCanvas;leather:OffscreenCanvas;ribbon:boolean;spin:BallView};
-self.onmessage=({data}:MessageEvent<Opening|GroundView|{spin:BallView}>)=>{
+type ChaseOpening=GroundView&{canvas:OffscreenCanvas;ribbon:boolean;crease:true};
+self.onmessage=({data}:MessageEvent<Opening|ChaseOpening|GroundView|{spin:BallView}>)=>{
   if("spin" in data){
     spin=data.spin;
     if(!("canvas" in data)){updateBall?.(spin);return}
     void mountBall(data.leather).then(draw=>{updateBall=draw;draw(spin)}).catch(()=>self.postMessage("still"));
   }
   view=data;
-  if("canvas" in data)void enterGround(data.canvas,data.ribbon).catch(()=>self.postMessage("fallback"));
+  if("canvas" in data)void enterGround(data.canvas,data.ribbon,"crease" in data).catch(()=>self.postMessage("fallback"));
   else refresh?.();
 };

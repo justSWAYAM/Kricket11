@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import {chaseRoutes} from "./chase.js";
 import {gridRooms} from "./rooms.js";
 import {mysteryRoutes} from "./mystery.js";
 import cookie from "@fastify/cookie";
@@ -26,6 +27,7 @@ api.setErrorHandler((err,req,reply)=>{
 const games=gameCache(db);
 if(process.env.GRID_EXTERNAL!=="true")await gridRooms(api,connectionString,async ()=>(await games()).pack);
 const identity=accounts(api,db);
+chaseRoutes(api,db,identity,games);
 mysteryRoutes(api,db,identity,games);
 adminRoutes(api,db,identity,games);
 api.get("/games",async (req,reply)=>{

@@ -18,7 +18,8 @@ export function buildStreakDeck(career:(Totals&{name:string;weight:number})[],ra
 export function comparisonDifficulty(a:Totals,b:Totals,metric:Metric):number;
 export function streakWeights(score:number):number[];
 export function drawComparison(deck:StreakDeck,score:number,recent?:Comparison[],random?:()=>number):Comparison;
-export type Pack={day:string;players:GridPlayer[];hard:Board[];top:Ranking[];disabled:string[];streak:StreakDeck};
+export type ChaseConfig={targets:Record<string,number>;balls:number};
+export type Pack={day:string;players:GridPlayer[];hard:Board[];top:Ranking[];disabled:string[];streak:StreakDeck;chase?:ChaseConfig};
 export const TEAMS:{code:string;name:string;logo:string}[];
 export const NATIONALITIES:typeof TEAMS;
 export const HARD_METRICS:{code:string;label:string}[];

@@ -8,6 +8,8 @@ import {useFinish,useProgress} from "./progress";
 import {Picker,playerIndex,type Index} from "./players";
 import {Difficulty} from "./segments";
 import {HigherLower} from "./higher-lower";
+import dynamic from "next/dynamic";
+const Chase=dynamic(()=>import("./chase/game"),{ssr:false,loading:()=><p>Opening the stadium…</p>});
 import {Victory} from "./victory";
 import {Daily,DailyGoal,Mystery} from "./daily";
 
@@ -121,6 +123,7 @@ export function Games({tab,daily,go}:{tab:string;daily:boolean;go:(name:string)=
         <TopTen key={level} day={pack.day} game={pack.top[level]} limit={level?24:16} index={index}/>
       </>}
       {tab==="Higher or Lower"&&ready&&<HigherLower key={user?.id??"guest"} pack={pack} index={index} daily={daily}/>}
-    </div>:!error&&["Daily","Mystery Player","Grid","Top 10","Higher or Lower"].includes(tab)&&<p>Loading games…</p>}
+      {tab==="Chase Master"&&ready&&(pack.chase?<Chase key={user?.id??"guest"} config={pack.chase} index={index} day={pack.day} go={go}/>:<p>Reconnect to load Chase Master.</p>)}
+    </div>:!error&&["Daily","Mystery Player","Grid","Top 10","Higher or Lower","Chase Master"].includes(tab)&&<p>Loading games…</p>}
   </>;
 }

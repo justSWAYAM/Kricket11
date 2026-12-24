@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     page.wait_for_function("() => document.querySelector('.ball').getBoundingClientRect().top<450")
     button("The Pavilion").click()
     page.wait_for_selector(".cabinet canvas.lit")
-    expect(page.locator(".honours")).to_contain_text("0/4")
+    expect(page.locator(".honours")).to_contain_text("0/5")
     button("Golden ball").click()
     button("Play Grid").click()
     expect(page.locator(".grid td")).to_have_count(9)
@@ -65,9 +65,9 @@ with sync_playwright() as pw:
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     button("Cricket11 home").tap()
     expect(page.locator(".ball")).to_be_visible()
-    expect(page.locator(".honours")).to_contain_text("1/4")
+    expect(page.locator(".honours")).to_contain_text("1/5")
     expect(page.locator(".honours")).to_contain_text("70%")
-    for trophy,game in [("Crossed bats","Higher or Lower"),("Mystery Player","Mystery Player"),("The ten cup","Top 10"),("Golden ball","Grid")]:
+    for trophy,game in [("Finisher","Chase Master"),("Crossed bats","Higher or Lower"),("Mystery Player","Mystery Player"),("The ten cup","Top 10"),("Golden ball","Grid")]:
         page.locator(".cabinet").get_by_role("button",name=trophy,exact=True).tap()
         expect(page.locator(".pavilionPlay")).to_have_text("Play "+game)
         expect(page.locator(".pavilionPlay")).to_have_accessible_name("Play "+game)

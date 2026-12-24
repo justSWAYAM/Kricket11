@@ -13,10 +13,12 @@ const games=[
   {title:"Cricket Grid",tab:"Grid",caption:"Match each player to a row and a column.",art:"grid"},
   {title:"Top 10",tab:"Top 10",caption:"Name the ten leaders for an IPL stat.",art:"ten"},
   {title:"Higher or Lower",tab:"Higher or Lower",caption:"Compare two players. Who has the higher stat?",art:"compare"},
-  {title:"Mystery Player",tab:"Daily/Mystery Player",caption:"Use clues from each guess to find today’s player.",art:"mystery"}
+  {title:"Mystery Player",tab:"Daily/Mystery Player",caption:"Use clues from each guess to find today’s player.",art:"mystery"},
+  {title:"Chase Master",tab:"Chase Master",caption:"Pick IPL players to chase a target in 15 balls.",art:"chase"}
 ] as const;
 
 function Preview({art}:{art:typeof games[number]["art"]}){
+  if(art==="chase")return <img className="gamePreview" src="/chase-play.webp" alt="" loading="lazy"/>;
   if(art==="mystery")return <div className="kitPreview" aria-hidden="true">
     <MysteryMark/><div><i>India</i><i>MI</i><i>Pacer</i></div>
   </div>;

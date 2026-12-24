@@ -16,6 +16,7 @@
     {"name":"Cricket Grid","url":"http://localhost:3011/#Grid","modes":["Easy","Hard","Classic","Local multiplayer","Online rooms"]},
     {"name":"Top 10","url":"http://localhost:3011/#Top%2010","modes":["Easy","Hard"]},
     {"name":"Higher or Lower","url":"http://localhost:3011/#Higher%20or%20Lower","includes":["Streak sharing dialog"]},
+    {"name":"Chase Master","url":"http://localhost:3011/#Chase%20Master","modes":["Easy","Medium","Hard","Expert","Legendary"]},
     {"name":"Daily challenge","url":"http://localhost:3011/#Daily","includes":["Cricket Grid","Mystery Player","Top 10","Higher or Lower"]},
     {"name":"Player stats","url":"http://localhost:3011/#Player%20stats"},
     {"name":"Profile","url":"http://localhost:3011/#Profile","includes":["Login","Register","Guest import","Sync","History"]},
@@ -40,6 +41,7 @@
     "Security headers are sent on every ingress response: CSP with per-request nonce and frame-ancestors 'none', X-Frame-Options DENY, nosniff, strict-origin referrer, same-origin CORP/COOP, permissions policy and HSTS. No CORS headers are granted."
   ],
   "api": [
+    {"method":"POST","url":"http://localhost:3011/api/chase","backend":"http://localhost:4011/chase","access":"public or current session","purpose":"Start with {level} or answer with {id,ball,player}. Ball numbers start at 1; retry with the same player ID.","limits":"120/minute/IP"},
     {"method":"GET","url":"http://localhost:3011/api/games","backend":"http://localhost:4011/games","access":"public","purpose":"IST game pack, players, Grid, Top 10, streak decks, Mystery Player catalog and paused games","optionalHeader":"If-None-Match","limits":"global API limit; ETag revalidation"},
     {"method":"GET","url":"http://localhost:3011/api/players","backend":"http://localhost:4011/players","access":"public","query":{"q":"Player name or alias, 2–60 characters"},"example":"http://localhost:3011/api/players?q=Kohli","purpose":"Up to 12 IPL career stats results","limits":"global API limit"},
     {"method":"GET","url":"http://localhost:3011/api/mystery","backend":"http://localhost:4011/mystery","access":"public, optional session or mystery guest cookie","purpose":"Restore today's Mystery Player run, guesses and revealed answer; creates a guest cookie when missing","limits":"global API limit"},
@@ -51,11 +53,11 @@
     {"method":"POST","url":"http://localhost:3011/api/auth/logout","backend":"http://localhost:4011/auth/logout","access":"optional session","body":{},"purpose":"Delete the stored session and clear the cookie","limits":"ingress auth and global API limits"},
     {"method":"GET","url":"http://localhost:3011/api/auth/google","backend":"http://localhost:4011/auth/google","access":"public when Google OAuth is configured","purpose":"Start Google OAuth with PKCE, state and nonce cookies","limits":"20/minute"},
     {"method":"GET","url":"http://localhost:3011/api/auth/google/callback","backend":"http://localhost:4011/auth/google/callback","access":"Google redirect and matching OAuth cookie","query":{"code":"authorization code","state":"OAuth state"},"purpose":"Verify state, nonce, verified email and token audience, then redirect to login outcome","limits":"20/minute"},
-    {"method":"POST","url":"http://localhost:3011/api/sync","backend":"http://localhost:4011/sync","access":"signed in","body":{"accountId":"current account ID","rows":[{"key":"UUID","day":"YYYY-MM-DD","playedAt":"ISO UTC datetime","game":"Grid | Hard Grid | Multiplayer | Top 10 | Hard Top 10 | Higher or Lower","score":"integer","total":"integer","detail":"string up to 60 characters"}]},"purpose":"Upload 1–100 validated practice results per batch, including guest imports; duplicate keys are ignored","limits":"30/minute; 32 KiB body"},
+    {"method":"POST","url":"http://localhost:3011/api/sync","backend":"http://localhost:4011/sync","access":"signed in","body":{"accountId":"current account ID","rows":[{"key":"UUID","day":"YYYY-MM-DD","playedAt":"ISO UTC datetime","game":"Grid | Hard Grid | Multiplayer | Top 10 | Hard Top 10 | Higher or Lower | Chase Master","score":"integer","total":"integer","detail":"string up to 60 characters"}]},"purpose":"Upload 1–100 validated practice results per batch, including guest imports; duplicate keys are ignored","limits":"30/minute; 32 KiB body"},
     {"method":"POST","url":"http://localhost:3011/api/feedback","backend":"http://localhost:4011/feedback","access":"public","body":{"game":"1–40 characters","message":"1–1000 characters"},"purpose":"Submit feedback","limits":"5/minute"},
     {"method":"GET","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Settings, latest feedback, account count, today's Mystery Player runs and open Grid rooms","limits":"global API limit"},
     {"method":"POST","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Apply one audited admin action and refresh the API game pack cache","limits":"30/minute","bodyVariants":[
-      {"type":"pause","game":"Grid | Online Grid | Top 10 | Higher or Lower | Mystery Player | Daily","paused":"boolean"},
+      {"type":"pause","game":"Grid | Online Grid | Top 10 | Higher or Lower | Mystery Player | Daily | Chase Master","paused":"boolean"},
       {"type":"alias","id":"8-character lowercase hexadecimal player ID","alias":"up to 60 characters, empty to clear"},
       {"type":"top","level":"easy | hard","metric":"runs | wickets | catches | sixes | fours | empty to clear"},
       {"type":"feedback","id":"feedback UUID","resolved":"boolean"}

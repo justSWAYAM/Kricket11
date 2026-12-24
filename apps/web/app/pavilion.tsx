@@ -9,7 +9,8 @@ const prizes=[
   {name:"Golden ball",game:"Grid",goal:9,rule:"Fill all nine squares without hints."},
   {name:"The ten cup",game:"Top 10",goal:10,rule:"Name all ten leaders in one round."},
   {name:"Crossed bats",game:"Higher or Lower",goal:10,rule:"Finish a run with at least 10 correct calls in a row."},
-  {name:"Mystery Player",game:"Mystery Player",goal:1,rule:"Identify the hidden player in a daily challenge."}
+  {name:"Mystery Player",game:"Mystery Player",goal:1,rule:"Identify the hidden player in a daily challenge."},
+  {name:"Finisher",game:"Chase Master",goal:1,rule:"Complete a Chase Master target on any difficulty."}
 ];
 
 export function Pavilion({go}:{go:(tab:string)=>void}){

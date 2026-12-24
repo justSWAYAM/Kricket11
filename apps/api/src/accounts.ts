@@ -27,11 +27,11 @@ const credentials=z.object({
 });
 const practice=z.object({
   key:z.uuid(),day:z.iso.date(),playedAt:z.iso.datetime(),
-  game:z.enum(["Grid","Hard Grid","Multiplayer","Top 10","Hard Top 10","Higher or Lower"]),
+  game:z.enum(["Grid","Hard Grid","Multiplayer","Top 10","Hard Top 10","Higher or Lower","Chase Master"]),
   score:z.int32().min(0),total:z.int32().positive(),detail:z.string().max(60)
 }).refine(r=>r.score<=r.total&&(r.game==="Higher or Lower"
   ?r.detail==="Streak"?r.score===r.total-1:r.detail==="Daily five"?r.score===5&&r.total===5:r.detail==="Practice"&&r.total===10
-  :r.total===(r.game.endsWith("Grid")?9:r.game==="Multiplayer"?1:10))
+  :r.total===(r.game.endsWith("Grid")?9:r.game==="Multiplayer"||r.game==="Chase Master"?1:10))
   &&r.day<=matchDay(new Date())&&Date.parse(r.playedAt)<=Date.now()+60000);
 const historyFields={key:true,day:true,playedAt:true,game:true,score:true,total:true,detail:true};
 const limited={config:{rateLimit:{max:20,timeWindow:"1 minute"}}};
