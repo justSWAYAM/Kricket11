@@ -72,7 +72,7 @@ function App(){
     const restore=()=>{
       setShowResults(history.state?.results===true);
       const name=location.hash.slice(1).replaceAll("%20"," ").replace(/%2f/ig,"/");
-      setTab(["Grid","Top 10","Higher or Lower","Daily","Player stats","Profile","Feedback","Admin",
+      setTab(["Grid","Top 10","Higher or Lower","Chase Master","Daily","Player stats","Profile","Feedback","Admin",
         ...dailyGames.map(g=>"Daily/"+g.name)].includes(name)?name:"Home");
     };
     if(outcome){setTab("Profile");setFailed(outcome==="failed");history.replaceState(null,"","/#Profile")}

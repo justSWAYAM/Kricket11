@@ -8,7 +8,8 @@ import type {CabinetFrame} from "./cabinet";
 const prizes=[
   {name:"Golden ball",game:"Grid",goal:9,rule:"Fill all nine squares without hints."},
   {name:"The ten cup",game:"Top 10",goal:10,rule:"Name all ten leaders in one round."},
-  {name:"Crossed bats",game:"Higher or Lower",goal:10,rule:"Finish a run with at least 10 correct calls in a row."}
+  {name:"Crossed bats",game:"Higher or Lower",goal:10,rule:"Finish a run with at least 10 correct calls in a row."},
+  {name:"Finisher",game:"Chase Master",goal:1,rule:"Complete a Chase Master target on any difficulty."}
 ];
 
 export function Pavilion({go}:{go:(tab:string)=>void}){
@@ -78,7 +79,7 @@ export function Pavilion({go}:{go:(tab:string)=>void}){
         <div><strong>{history.length}</strong>Games played</div>
         <div><strong>{currentStreak(history)}</strong>Day streak</div>
         <div title="Correct predictions in Higher or Lower and Daily"><strong>{total?`${Math.round(points/total*100)}%`:"—"}</strong>Call accuracy</div>
-        <div><strong>{earned.filter(Boolean).length}/3</strong>Trophies</div>
+        <div><strong>{earned.filter(Boolean).length}/{prizes.length}</strong>Trophies</div>
       </div>
       <div className="roomPan"><div className="cabinet">
         <canvas ref={canvas} aria-hidden="true"/>
@@ -94,8 +95,8 @@ export function Pavilion({go}:{go:(tab:string)=>void}){
       <div className="award">
         <div aria-live="polite"><strong>{earned[selected]?"Unlocked":"Personal best"} · {best[selected]}{prize.game==="Higher or Lower"?" in a row":`/${prize.goal}`}</strong>
           <p>{prize.rule}</p></div>
-        <GlassButton className="pavilionPlay" material="tinted" pull={false} icon={<ArrowUpRight size={17}/>} onClick={()=>go(prize.game)}>
-          Play {prize.game}
+        <GlassButton key={prize.game} className="pavilionPlay" material="tinted" pull={false} icon={<ArrowUpRight size={17}/>} onClick={()=>go(prize.game)}>
+          {`Play ${prize.game}`}
         </GlassButton>
       </div>
       <small><span className="panHint">Swipe to see the lockers. </span>Call accuracy includes Daily and Higher or Lower. Based on your last 500 results.</small>

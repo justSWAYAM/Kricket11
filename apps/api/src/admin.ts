@@ -6,7 +6,7 @@ import type {gameCache} from "./games.js";
 
 const metric=z.enum(["runs","wickets","sixes","catches","fours"]);
 const action=z.discriminatedUnion("type",[
-  z.object({type:z.literal("pause"),game:z.enum(["Grid","Top 10","Higher or Lower"]),paused:z.boolean()}),
+  z.object({type:z.literal("pause"),game:z.enum(["Grid","Top 10","Higher or Lower","Chase Master"]),paused:z.boolean()}),
   z.object({type:z.literal("alias"),id:z.string().regex(/^[a-f0-9]{8}$/),alias:z.string().trim().max(60)}),
   z.object({type:z.literal("top"),level:z.enum(["easy","hard"]),metric:metric.or(z.literal(""))}),
   z.object({type:z.literal("feedback"),id:z.uuid(),resolved:z.boolean()}),

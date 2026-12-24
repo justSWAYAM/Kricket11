@@ -1,4 +1,5 @@
 import {readFileSync} from "node:fs";
+import {questions,targets,balls} from "./chase-engine.js";
 import {createHash} from "node:crypto";
 import type {PrismaClient} from "@prisma/client";
 import {buildStreakDeck,makeGrid,metricTags,NATIONALITIES,TEAMS,shuffled,matchDay,
@@ -86,7 +87,12 @@ async function build(db:PrismaClient,day:string){
     ...t,name:roster.get(t.id)!.name,weight:byId.get(t.id)!.weight
   })),random);
   const disabled=settings.filter(s=>s.key.startsWith("pause:")).map(s=>s.key.slice(6));
-  const pack:Pack={day,players,hard,top,streak,disabled};
+  const pack:Pack={day,players,hard,top,streak,disabled,chase:{targets,balls}};
+  const chase={
+    pool:questions(career),
+    version:createHash("sha256").update(JSON.stringify(career)).digest("hex"),
+    players:new Map(career.map(c=>[c.id,{...c,name:roster.get(c.id)!.name}]))
+  };
   const body=JSON.stringify(pack);
   // Keep statistical search server-side, separate from the browser name index.
   const directory=career.map(({id,matches,runs,wickets,sixes})=>{
@@ -94,7 +100,7 @@ async function build(db:PrismaClient,day:string){
     return {key:[name,...aliases].join(" ").toLowerCase(),row:{id,name,matches,runs,wickets,sixes}};
   }).sort((a,b)=>b.row.matches-a.row.matches||a.row.id.localeCompare(b.row.id));
   const search=(term:string)=>directory.filter(p=>p.key.includes(term)).slice(0,12).map(p=>p.row);
-  return {career,search,pack,body,etag:`"${createHash("sha256").update(body).digest("hex")}"`};
+  return {career,search,chase,pack,body,etag:`"${createHash("sha256").update(body).digest("hex")}"`};
 }
 
 export function gameCache(db:PrismaClient){

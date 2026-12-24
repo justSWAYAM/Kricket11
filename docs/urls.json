@@ -9,6 +9,7 @@
   "routing": "The web app serves one document at /. Game and account views are case-sensitive URL fragments. /grid and /top10 are not registered paths. Replace the web origin for other deployments.",
   "pages": [
     {"name":"Home","url":"http://localhost:3011/"},
+    {"name":"Chase Master","url":"http://localhost:3011/#Chase%20Master","modes":["Easy","Medium","Hard","Expert","Legendary"]},
     {"name":"Cricket Grid","url":"http://localhost:3011/#Grid","modes":["Easy","Hard","Classic","Local multiplayer"]},
     {"name":"Top 10","url":"http://localhost:3011/#Top%2010","modes":["Easy","Hard"]},
     {"name":"Higher or Lower","url":"http://localhost:3011/#Higher%20or%20Lower","includes":["Streak sharing dialog"]},
@@ -31,9 +32,10 @@
     "Use the same-origin /api/ URLs in the browser. The proxy removes /api before forwarding to Fastify. /health is backend-only.",
     "POST requests require application/json. A supplied Origin must match WEB_ORIGIN. Authenticated requests use the session cookie scoped to /api.",
     "The list covers explicitly registered application methods. Framework-generated HEAD/OPTIONS, build chunks and transient blob URLs are not independent application endpoints.",
-    "Grid, Top 10 and Higher or Lower use /api/games and local gameplay. Only Daily has a per-answer endpoint."
+    "Grid, Top 10 and Higher or Lower use /api/games and local gameplay. Daily and Chase Master have per-answer endpoints."
   ],
   "api": [
+    {"method":"POST","url":"http://localhost:3011/api/chase","backend":"http://localhost:4011/chase","access":"public or current session","purpose":"Start with {level} or answer with {id,ball,player}. Ball numbers start at 1; retry with the same player ID."},
     {"method":"GET","url":"http://localhost:3011/api/games","backend":"http://localhost:4011/games","access":"public","purpose":"IST game pack, players, Grid, Top 10, streak decks and paused games","optionalHeader":"If-None-Match"},
     {"method":"GET","url":"http://localhost:3011/api/players","backend":"http://localhost:4011/players","access":"public","query":{"q":"Player name or alias, 2–60 characters"},"example":"http://localhost:3011/api/players?q=Kohli","purpose":"Up to 12 IPL career stats results"},
     {"method":"GET","url":"http://localhost:3011/api/daily","backend":"http://localhost:4011/daily","access":"public, optional session","purpose":"Daily puzzle and any saved answer"},
@@ -45,11 +47,11 @@
     {"method":"POST","url":"http://localhost:3011/api/auth/logout","backend":"http://localhost:4011/auth/logout","access":"optional session","body":{},"purpose":"Clear session"},
     {"method":"GET","url":"http://localhost:3011/api/auth/google","backend":"http://localhost:4011/auth/google","access":"public when Google OAuth is configured","purpose":"Start Google sign-in"},
     {"method":"GET","url":"http://localhost:3011/api/auth/google/callback","backend":"http://localhost:4011/auth/google/callback","access":"Google redirect and matching OAuth cookie","query":{"code":"authorization code","state":"OAuth state"},"purpose":"Verify sign-in and redirect to login outcome"},
-    {"method":"POST","url":"http://localhost:3011/api/sync","backend":"http://localhost:4011/sync","access":"signed in","body":{"accountId":"current account ID","rows":[{"key":"UUID","day":"YYYY-MM-DD","playedAt":"ISO UTC datetime","game":"Grid | Hard Grid | Multiplayer | Top 10 | Hard Top 10 | Higher or Lower","score":"integer","total":"integer","detail":"string up to 60 characters"}]},"purpose":"Upload 1–100 practice results per batch, including guest imports"},
+    {"method":"POST","url":"http://localhost:3011/api/sync","backend":"http://localhost:4011/sync","access":"signed in","body":{"accountId":"current account ID","rows":[{"key":"UUID","day":"YYYY-MM-DD","playedAt":"ISO UTC datetime","game":"Grid | Hard Grid | Multiplayer | Top 10 | Hard Top 10 | Higher or Lower | Chase Master","score":"integer","total":"integer","detail":"string up to 60 characters"}]},"purpose":"Upload 1–100 practice results per batch, including guest imports"},
     {"method":"POST","url":"http://localhost:3011/api/feedback","backend":"http://localhost:4011/feedback","access":"public","body":{"game":"1–40 characters","message":"1–1000 characters"},"purpose":"Submit feedback"},
     {"method":"GET","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Settings, feedback, scheduled puzzles and account count"},
     {"method":"POST","url":"http://localhost:3011/api/admin","backend":"http://localhost:4011/admin","access":"admin","purpose":"Send one action","bodyVariants":[
-      {"type":"pause","game":"Grid | Top 10 | Higher or Lower | Daily","paused":"boolean"},
+      {"type":"pause","game":"Grid | Top 10 | Higher or Lower | Chase Master | Daily","paused":"boolean"},
       {"type":"alias","id":"8-character lowercase hexadecimal player ID","alias":"up to 60 characters, empty to clear"},
       {"type":"top","level":"easy | hard","metric":"runs | wickets | catches | sixes | fours | empty to clear"},
       {"type":"feedback","id":"feedback UUID","resolved":"boolean"},

@@ -10,7 +10,7 @@ function texture(w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void){
   map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4;
   return map;
 }
-function sceneBuilder(scene:T.Scene,el:HTMLCanvasElement){
+function sceneBuilder(scene:T.Scene,el:HTMLCanvasElement,crease=false){
   let seed=271;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const mat=(color:number,map?:T.Texture)=>new T.MeshBasicMaterial({color,map:map??null,side:T.DoubleSide});
@@ -33,7 +33,7 @@ function sceneBuilder(scene:T.Scene,el:HTMLCanvasElement){
       c.translate(1024,1024);
       c.fillStyle="#a9ac71";c.fillRect(-85,-157,170,314);
       c.fillStyle="#cab48b";c.fillRect(-20,-154,40,308);
-      for(let i=0;i<420000;i++){
+      for(let i=0;i<(crease?52000:420000);i++){
         c.fillStyle=rand()<.5?"#09152327":"#fff6c329";
         c.fillRect(rand()*2048-1024,rand()*2048-1024,1+rand()*4,2);
       }
@@ -227,21 +227,21 @@ function teamFascia(scene:T.Scene,refresh:()=>void){
   };
 }
 
-export function enterGround(el:HTMLCanvasElement,ready:()=>void){
+export function enterGround(el:HTMLCanvasElement,ready:()=>void,crease=false){
   const renderer=new T.WebGLRenderer({canvas:el,alpha:true,antialias:true});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.1,400);
   scene.fog=new T.FogExp2(0x647875,.0033);
-  sceneBuilder(scene,el);
+  sceneBuilder(scene,el,crease);
   const reduce=matchMedia("(prefers-reduced-motion: reduce)");
   let start=0,frame=0,pan=0,target=0,entered=false;
   const fascia=new URLSearchParams(location.search).get("stands")==="off"?null:teamFascia(scene,request);
   let last=0,tick=0,angle=0,progress=0;
   function draw(now:number){
     if(!start)start=now;
-    const intro=entered||reduce.matches?1:Math.min(1,(now-start)/2400+progress*2);
+    const intro=crease||entered||reduce.matches?1:Math.min(1,(now-start)/2400+progress*2);
     const ease=1-(1-intro)**3;
     const p=reduce.matches?0:progress;
-    const moving=!!fascia&&intro===1&&!reduce.matches&&progress<.8;
+    const moving=!crease&&!!fascia&&intro===1&&!reduce.matches&&progress<.8;
     const dt=Math.max(0,Math.min(80,now-last));
     if(moving)angle+=dt*.00018;
     last=now;
@@ -249,6 +249,7 @@ export function enterGround(el:HTMLCanvasElement,ready:()=>void){
     pan+=(target-pan)*(1-Math.exp(-dt*.005));
     camera.position.set(Math.sin(p*1.9)*40+pan*(1-p),1.7+ease*2+p*p*54,87-60*ease-p*35);
     camera.lookAt(0,1.7+ease*10*(1-p),-10*(1-p));
+    if(crease){camera.position.set(0,2,0);camera.lookAt(25,6,0)}
     renderer.render(scene,camera);
     if(intro===1&&!entered){entered=true;ready()}
     if(intro<1||Math.abs(target-pan)>.01)request();
@@ -263,7 +264,7 @@ export function enterGround(el:HTMLCanvasElement,ready:()=>void){
     renderer.setDrawingBufferSize(el.clientWidth,el.clientHeight,ratio);request();
   }
   const size=new ResizeObserver(resize);size.observe(el);
-  window.addEventListener("pointermove",move);
+  if(!crease)window.addEventListener("pointermove",move);
   reduce.addEventListener("change",request);
   return {
     travel(next:number){
@@ -282,6 +283,7 @@ export function enterGround(el:HTMLCanvasElement,ready:()=>void){
           if(obj instanceof T.InstancedMesh)obj.dispose();
         }
       });renderer.dispose();
+      if(crease&&!el.isConnected)renderer.forceContextLoss();
     }
   };
 }

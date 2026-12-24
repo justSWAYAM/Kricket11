@@ -110,8 +110,9 @@ function buildRoom(scene:T.Scene){
   }
 
   box(scene,oak,0,0,-1,16,7,.25);
-  for(const x of [-4.65,-2,0,2,4.65]){
-    const w=x===0?2:Math.abs(x)>3?3.1:1.98;
+  const positions=[-2.25,-.75,.75,2.25];
+  for(const x of [-4.65,...positions,4.65]){
+    const w=Math.abs(x)>3?3.1:1.5;
     box(scene,backing,x,0,-.85,w,4.4,.08);
     box(scene,lamp,x,2.06,.26,w*.7,.039,.18);
   }
@@ -122,12 +123,12 @@ function buildRoom(scene:T.Scene){
   for(const y of [-1.75,2.25])box(scene,oak,0,y,0,13,.24,2,.035);
   box(scene,leather,0,-2.19,.93,13,.65,.16);
   box(scene,brass,0,-1.72,1,13,.025,.02);
-  for(const x of [-1,1])box(scene,nickel,x,.21,.94,.026,3.76,.04);
+  for(const x of [-1.5,0,1.5])box(scene,nickel,x,.21,.94,.026,3.76,.04);
   jersey(-4.62,"11","#008569");jersey(4.62,"07","#263f50");
   helmet(-4.54);glove(4.17);glove(4.58);
   for(const s of [-1,1])bat(scene,willow,s*5.45,-.33,.58,s*.19).scale.setScalar(1.42);
 
-  const cups=[-2,0,2].map((x,i)=>{
+  const cups=positions.map((x,i)=>{
     const group=new T.Group();scene.add(group);group.position.set(x,-1.18,0);
     const metal=finish(0xbac5c5,.96,.17);
     mesh(group,new T.CylinderGeometry(.57,.67,.4,56),leather,0,-.2);
@@ -144,6 +145,10 @@ function buildRoom(scene:T.Scene){
       mesh(group,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),72),metal);
       for(const s of [-1,1])tube(group,metal,[[s*.69,2,0],[s*.91,2.01,0],[s*.94,1.72,0],[s*.73,1.38,0],[s*.41,1.14,0]],.052);
       for(const [y,r] of [[2.15,.72],[2.05,.71],[.66,.14],[.4,.16]])band(group,metal,y,r);
+    }else if(i===3){
+      for(const x of [-.43,0,.43])box(group,metal,x,.94,0,.13,1.88,.13,.045);
+      for(const x of [-.22,.22])box(group,metal,x,1.93,0,.4,.105,.13,.04);
+      mesh(group,new T.SphereGeometry(.38,36,24),metal,0,2.38);
     }else{
       for(const s of [-1,1])bat(group,metal,0,.86,s*.09,s*.57).scale.setScalar(1.05);
       mesh(group,new T.SphereGeometry(.19,30,20),metal,0,1.56);
@@ -176,7 +181,7 @@ export function openCabinet(canvas:OffscreenCanvas){
       const selected=i===state.selected;
       const phase=spin?Math.min(1,Math.max(0,now-spin)/1050):1;
       group.rotation.y=selected&&!state.reduced?Math.sin(rotation)*.55+Math.PI*2*phase*phase*(3-2*phase):0;
-      group.scale.setScalar(selected?1.045:.93);
+      group.scale.setScalar(selected?.81:.72);
       metal.color.setHex(state.earned[i]?0xffbd49:selected?0xd8efe8:0x84908f);
     });
     renderer.render(scene,camera);

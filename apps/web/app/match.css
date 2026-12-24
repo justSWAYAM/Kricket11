@@ -54,7 +54,7 @@ body:has(.landing) footer{position:relative}
 .honours strong{display:block;font:700 clamp(24px,3vw,38px)/1.25 "Manrope Variable",sans-serif;color:var(--mint);font-variant-numeric:tabular-nums}
 .roomPan{overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
 .panHint{display:none}
-.cabinet{position:relative;isolation:isolate;display:grid;grid-template-columns:1.5fr repeat(3,1fr) 1.5fr;aspect-ratio:12/4.7;background:#141713 url(/cabinet.webp) center/cover}
+.cabinet{position:relative;isolation:isolate;display:grid;grid-template-columns:2fr repeat(4,1fr) 2fr;aspect-ratio:12/4.7;background:#141713 url(/cabinet.webp) center/cover}
 .cabinet:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(#0a080468,transparent 10%,transparent 68%,#0a080425 83%,#090e0cc9 92%),linear-gradient(90deg,#02050365,transparent 23%,transparent 77%,#02050365)}
 .cabinet canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:0;transition:opacity .4s}
 .cabinet canvas.lit{opacity:1}

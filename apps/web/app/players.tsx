@@ -2,7 +2,7 @@
 
 import Fuse from "fuse.js";
 import {Search,CornerDownLeft} from "lucide-react";
-import {useState,useId,useRef,useLayoutEffect} from "react";
+import {useState,useId,useRef,useLayoutEffect,useEffect,useMemo} from "react";
 import type {GridPlayer} from "@cricket/game-engine";
 
 const normalize=(s:string)=>s.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -32,14 +32,21 @@ export function playerIndex(players:GridPlayer[]){
 }
 export type Index=ReturnType<typeof playerIndex>;
 
-export function Picker({index,used,select,disabled=false}:{index:Index;used:string[];select:(id:string)=>void;disabled?:boolean}){
+export function Picker({index,used,select,disabled=false,delay=0}:{index:Index;used:string[];select:(id:string)=>void;disabled?:boolean;delay?:number}){
   const [text,setText]=useState("");
   const [cursor,setCursor]=useState(0);
   const input=useRef<HTMLInputElement>(null);
   const options=useRef<HTMLDivElement>(null);
   const list=useId();
   const [open,setOpen]=useState(false);
-  const results=index.search(text,used);
+  const [query,setQuery]=useState("");
+  useEffect(()=>{
+    if(!delay)return;
+    const timer=setTimeout(()=>setQuery(text),delay);
+    return ()=>clearTimeout(timer);
+  },[delay,text]);
+  const pending=!!delay&&query!==text;
+  const results=useMemo(()=>pending?[]:index.search(text,used),[pending,index,text,used]);
   const active=Math.min(cursor,Math.max(0,results.length-1));
   const visible=open&&results.length>0;
   useLayoutEffect(()=>{
@@ -48,8 +55,9 @@ export function Picker({index,used,select,disabled=false}:{index:Index;used:stri
     function position(){
       const rect=field.getBoundingClientRect();
       const top=viewport?.offsetTop??0;
-      const above=rect.top-top-12;
-      const below=top+(viewport?.height??innerHeight)-rect.bottom-12;
+      const bounds=field.closest("[data-picker-bounds]")?.getBoundingClientRect();
+      const above=rect.top-Math.max(top,bounds?.top??top)-12;
+      const below=Math.min(top+(viewport?.height??innerHeight),bounds?.bottom??Infinity)-rect.bottom-12;
       const up=below<225&&above>below;
       menu.dataset.side=up?"above":"below";
       menu.style.maxHeight=`${Math.max(60,Math.min(225,up?above:below))}px`;
@@ -93,6 +101,6 @@ export function Picker({index,used,select,disabled=false}:{index:Index;used:stri
       {results.map((id,i)=><button key={id} role="option" id={`${list}-${i}`} tabIndex={-1}
         aria-selected={i===active} className={i===active?"active":""} onMouseDown={e=>e.preventDefault()}
         onMouseMove={()=>setCursor(i)} onClick={()=>choose(id)}>{index.name(id)}{i===active&&<CornerDownLeft size={15}/>}</button>)}</div>}
-    {open&&normalize(text).length>=2&&!results.length&&<small role="status">No available players found.</small>}
+    {open&&!pending&&normalize(text).length>=2&&!results.length&&<small role="status">No available players found.</small>}
   </div>;
 }

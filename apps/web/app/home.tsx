@@ -9,7 +9,8 @@ type Go=(tab:string)=>void;
 const games=[
   {title:"Cricket Grid",tab:"Grid",caption:"Fill nine squares",art:"grid"},
   {title:"Top 10",tab:"Top 10",caption:"Name the leaders",art:"ten"},
-  {title:"Higher or Lower",tab:"Higher or Lower",caption:"Compare IPL careers",art:"compare"}
+  {title:"Higher or Lower",tab:"Higher or Lower",caption:"Compare IPL careers",art:"compare"},
+  {title:"Chase Master",tab:"Chase Master",caption:"Chase in 15 balls",art:"red-ball"}
 ];
 export function Header({go,tab,user,admin,avatar}:{go:Go;tab:string;user?:string;admin?:boolean;avatar?:string}){
   const [open,setOpen]=useState(false);

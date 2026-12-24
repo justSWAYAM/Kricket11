@@ -233,6 +233,39 @@ export function makeMascot(kind:string){
   jersey();
   const builders:Record<string,()=>void>={tiger,penguin,fox,panda,koala};
   builders[kind]();
+  // Optional batting rig. Profile and victory poses keep their original props.
+  function batting(){
+    prop.visible=false;
+    arms.forEach(a=>a.visible=false);
+    const bat=group(root);
+    box(bat,ink,0,0,0,.17,1.14,.17);
+    box(bat,0xd38b43,0,-1.34,0,.54,1.62,.25,.095);
+    box(bat,cream,0,-1.34,.1,.5,1.57,.1);
+    box(bat,shirt,0,-1.04,.16,.39,.8,.035);
+    for(let j=0;j<3;j++)box(bat,mint,0,-.86-j*.16,.19,.32,.075,.025).rotation.z=.35;
+    const down=new T.Vector3(0,1,0),v=new T.Vector3();
+    const sleeves=sides.map(s=>{
+      glove(bat,0,s*.26,0);
+      return oval(root,shirt,0,0,0,.27,.5,.27);
+    });
+    return (angle:number,x:number,y:number,step:number,lean:number,hop:number)=>{
+      body.position.set(lean,hop,0);
+      body.rotation.z=-lean*.23;
+      feet[0].position.x=-.45-lean;
+      feet[1].position.set(.45+step*.45-lean,.16*Math.sin(step*Math.PI),0);
+      head.rotation.y=.47-step*.28;
+      head.rotation.z=lean*.27;
+      bat.position.set(x,y+hop,1.05);bat.rotation.z=angle;
+      body.updateMatrix();bat.updateMatrix();
+      sleeves.forEach((arm,i)=>{
+        const start=arm.position.copy(arms[i].position).applyMatrix4(body.matrix);
+        v.set(0,sides[i]*.26,0).applyMatrix4(bat.matrix).sub(start);
+        arm.scale.y=v.length()+.24;
+        arm.quaternion.setFromUnitVectors(down,v.normalize());
+        start.addScaledVector(v,(arm.scale.y-.24)/2);
+      });
+    };
+  }
   function pose(t:number,phase:number,scroll:number,look:number,entrance?:number){
     const win=entrance!==undefined;
     const beat=win?Math.sin(Math.PI*phase):0;
@@ -337,7 +370,7 @@ export function makeMascot(kind:string){
     }});
     meshes.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
   }
-  return {root,pose,dispose};
+  return {root,pose,dispose,batting};
 }
 
 export function studio(canvas:HTMLCanvasElement){
