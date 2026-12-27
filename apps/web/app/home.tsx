@@ -1,6 +1,6 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
-import {ArrowDown,ArrowRight,ArrowUpRight,CalendarDays,ChevronDown,ChevronsLeftRight,CircleUserRound,Menu,X} from "lucide-react";
+import {useEffect,useRef,useState,useSyncExternalStore} from "react";
+import {ArrowDown,ArrowRight,ArrowUpRight,CalendarDays,ChartNoAxesColumn,ChevronDown,ChevronsLeftRight,CircleUserRound,Menu,Trophy,X} from "lucide-react";
 import type {ScrollDriver} from "./scroll";
 import {Pavilion} from "./pavilion";
 import {MysteryMark} from "./mystery-mark";
@@ -9,6 +9,15 @@ import {GlassLayer} from "./liquid-glass/glass-layer";
 import type {GroundView} from "./stadium";
 
 type Go=(tab:string)=>void;
+const phoneQuery="(max-width:600px)";
+function watchPhone(update:()=>void){
+  const media=matchMedia(phoneQuery);
+  media.addEventListener("change",update);
+  return ()=>media.removeEventListener("change",update);
+}
+function usePhone(){
+  return useSyncExternalStore(watchPhone,()=>matchMedia(phoneQuery).matches,()=>false);
+}
 const games=[
   {title:"Cricket Grid",tab:"Grid",caption:"Match each player to a row and a column.",art:"grid"},
   {title:"Top 10",tab:"Top 10",caption:"Name the ten leaders for an IPL stat.",art:"ten"},
@@ -16,6 +25,37 @@ const games=[
   {title:"Mystery Player",tab:"Daily/Mystery Player",caption:"Use clues from each guess to find today’s player.",art:"mystery"},
   {title:"Chase Master",tab:"Chase Master",caption:"Pick IPL players to chase a target in 15 balls.",art:"chase"}
 ] as const;
+
+// At phone size the full scorecard previews are too small to read.
+function Thumbnail({art}:{art:typeof games[number]["art"]|"daily"}){
+  if(art==="mystery")return null;
+  return <svg className="phoneArt" viewBox="0 0 88 76" aria-hidden="true">
+    {art==="daily"?<g transform="rotate(-7 44 38)">
+      <rect x="14" y="10" width="60" height="59" rx="13" fill="#216a56"/>
+      <rect x="14" y="7" width="60" height="58" rx="12" fill="#e1fff4"/>
+      <path d="M14 24v-5q0-12 12-12h36q12 0 12 12v5" fill="#58dbab"/>
+      <path d="M30 5v10M58 5v10" stroke="#12372e" strokeWidth="6" strokeLinecap="round"/>
+      <Trophy x="29" y="29" width="30" height="30" color="#14533f" fill="#70e3b9"/>
+    </g>:art==="grid"?<g transform="rotate(6 44 38)">
+      {Array.from({length:9},(_,i)=><rect key={i} x={13+i%3*22} y={7+Math.floor(i/3)*22} width="18" height="18" rx="5"
+        stroke="currentColor" strokeOpacity=".65" fill="currentColor" fillOpacity={[0,2,4,6,8].includes(i)?1:.15}/>)}
+      <path d="m40 38 3 3 6-7" fill="none" stroke="#102e3c" strokeWidth="3" strokeLinecap="round"/>
+    </g>:art==="ten"?<g transform="skewX(-8)">
+      <path d="M21 60h57M32 68h36" stroke="currentColor" strokeWidth="3" opacity=".5"/>
+      <text x="48" y="54" fill="currentColor" textAnchor="middle" fontSize="58" fontWeight="850" letterSpacing="-5">10</text>
+    </g>:art==="compare"?<g strokeLinejoin="round" strokeLinecap="round" strokeWidth="3">
+      <path fill="#a4ccff" stroke="#cee6ff" d="M8 34 27 9l19 25H34v24H20V34Z"/>
+      <path fill="#647ed4" stroke="#91aafa" d="M43 42h12V18h14v24h12L62 67Z"/>
+    </g>:<g>
+      <path d="M36 8h40L56 65H16Z" fill="#ffd8b5" opacity=".14"/>
+      <path d="M45 12h25M32 55h25" stroke="#ffd8b5" strokeWidth="2" opacity=".6"/>
+      <path d="M49 10v16m8-16v16m8-16v16" stroke="#ffdeb7" strokeWidth="4" strokeLinecap="round"/>
+      <path d="M13 11 32 36M7 25l17 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/>
+      <circle cx="40" cy="48" r="21" fill="#e94d43" stroke="#ff9d89" strokeWidth="2"/>
+      <path d="M23 36q20 2 33 25M26 33q21 3 33 25" fill="none" stroke="#fff3d9" strokeWidth="2" strokeDasharray="3 1"/>
+    </g>}
+  </svg>;
+}
 
 function Preview({art}:{art:typeof games[number]["art"]}){
   if(art==="chase")return <img className="gamePreview" src="/chase-play.webp" alt="" loading="lazy"/>;
@@ -57,6 +97,16 @@ function Preview({art}:{art:typeof games[number]["art"]}){
 }
 export function Header({go,tab,user,admin,avatar}:{go:Go;tab:string;user?:string;admin?:boolean;avatar?:string}){
   const [open,setOpen]=useState(false);
+  const dock=usePhone()&&tab==="Home";
+  const [inPavilion,setInPavilion]=useState(false);
+  useEffect(()=>{
+    if(!dock)return;
+    const pavilion=document.getElementById("pavilion")!;
+    const observer=new IntersectionObserver(([entry])=>setInPavilion(entry.isIntersecting),
+      {rootMargin:"0px 0px -45% 0px"});
+    observer.observe(pavilion);
+    return ()=>observer.disconnect();
+  },[dock]);
   const menu=useRef<HTMLDivElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
@@ -73,31 +123,38 @@ export function Header({go,tab,user,admin,avatar}:{go:Go;tab:string;user?:string
     setOpen(false);go(to);
   }
   return <header><div className="shell bar">
-    <button className="brand" aria-label="Cricket11 home" onClick={()=>nav("Home")}>
+    <button className="brand" aria-label={dock?"Games":"Kricket11 home"} aria-current={dock&&!inPavilion?"location":undefined}
+      onClick={()=>{if(dock){setOpen(false);window.scrollTo(0,0)}else nav("Home")}}>
       <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
         <circle fill="currentColor" cx="20" cy="20" r="18"/>
         <g stroke="#060809" fill="none" transform="rotate(34 20 20)">
           <path strokeWidth="2.5" d="M20 0V40"/><path strokeWidth="2" strokeDasharray="3 2" d="M15.5 2V38M24.5 2V38"/>
         </g>
-      </svg><span>Cricket<em>11</em></span>
+      </svg><span>Kricket<em>11</em></span><b className="phoneLabel">Games</b>
     </button>
     <nav>
       <button className="wide" aria-current={tab==="Home"?"page":undefined} onClick={()=>nav("Home")}>Home</button>
       <div ref={menu} className="menu" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))setOpen(false)}}>
-        <button ref={trigger} className="toggle" aria-expanded={open} aria-label="Games menu" onClick={()=>setOpen(!open)}>
-          <span className="wide">Games <ChevronDown size={15}/></span><span className="narrow">{open?<X/>:<Menu/>}</span>
+        <button ref={trigger} className="toggle" aria-expanded={open} aria-label={dock?"More · Games menu":"Games menu"} onClick={()=>setOpen(!open)}>
+          <span className="wide">Games <ChevronDown size={15}/></span><span className="narrow">{open?<X/>:<Menu/>}</span><b className="phoneLabel">More</b>
         </button>
         {open&&<div className="popover">
           {games.map(g=><button key={g.tab} aria-label={g.art==="grid"?"Grid":g.title} onClick={()=>nav(g.tab)}>{g.title}<ArrowUpRight size={15}/></button>)}
           {["Daily","Player stats","Feedback"].map(t=><button key={t} onClick={()=>nav(t)}>{t}</button>)}
+          {admin&&dock&&<button onClick={()=>nav("Admin")}>Admin</button>}
         </div>}
       </div>
       <button className="wide" aria-current={tab==="Daily"?"page":undefined} onClick={()=>nav("Daily")}>Daily</button>
       <button className="wide" aria-current={tab==="Player stats"?"page":undefined} onClick={()=>nav("Player stats")}>Player stats</button>
-      {admin&&<button onClick={()=>nav("Admin")}>Admin</button>}
+      {tab==="Home"&&<>
+        <button className="phonePavilion" aria-current={dock&&inPavilion?"location":undefined}
+          onClick={()=>{setOpen(false);document.getElementById("pavilion")?.scrollIntoView()}}><Trophy size={21}/>Pavilion</button>
+        <button className="phoneStats" onClick={()=>nav("Player stats")}><ChartNoAxesColumn size={22}/>Stats</button>
+      </>}
+      {admin&&<button className="adminLink" onClick={()=>nav("Admin")}>Admin</button>}
     </nav>
     <div className="utilities">
-      <button className="profile" aria-label="Profile" onClick={()=>nav("Profile")}>{avatar?<img alt="" src={`/avatars/${avatar}.webp`}/>:<CircleUserRound size={20}/>}<span>{user||"Profile"}</span></button>
+      <button className="profile" aria-label="Profile" onClick={()=>nav("Profile")}>{avatar?<img alt="" src={`/avatars/${avatar}.webp`}/>:<CircleUserRound size={20}/>}<span>{user||"Profile"}</span><b className="phoneLabel">Profile</b></button>
     </div>
   </div></header>;
 }
@@ -155,7 +212,7 @@ function Stadium({scroll,phase,onPhase}:{scroll:ScrollDriver;phase:GroundPhase;o
     const spin={yaw:0,tilt:0,hits:0,size:1,visible:true,reduced:reduce.matches};
     function updateBall(event?:Event){
       if(event instanceof CustomEvent)Object.assign(spin,event.detail);
-      spin.visible=!document.hidden&&!stage.inert;
+      spin.visible=spin.size>1&&!document.hidden&&!stage.inert;
       spin.reduced=reduce.matches;
       worker?.postMessage({spin});
     }
@@ -269,6 +326,7 @@ function Stadium({scroll,phase,onPhase}:{scroll:ScrollDriver;phase:GroundPhase;o
 }
 export function Landing({go,scroll}:{go:Go;scroll:ScrollDriver}){
   const [phase,setPhase]=useState<GroundPhase>("loading");
+  const phone=usePhone();
   function explore(){
     if(scroll.engine)scroll.engine.scrollTo("#games",{offset:-28});
     else document.getElementById("games")?.scrollIntoView();
@@ -280,11 +338,11 @@ export function Landing({go,scroll}:{go:Go;scroll:ScrollDriver}){
       <div className="shell field">
         <div className="copy">
           <div className="kicker">Cricket trivia &amp; games</div>
-          <h1>Cricket<em>11</em></h1>
+          <h1>Kricket<em>11</em></h1>
           <div className="cta">
             <button className="primary" onClick={explore}>Play games <ArrowDown size={20}/></button>
             <button className="dailyGlass" data-glass-host="" data-glass-tempo="quick" onClick={()=>go("Daily")}>
-              {(phase==="arrived"||phase==="fallback")&&<GlassLayer pull={false}/>}
+              {!phone&&(phase==="arrived"||phase==="fallback")&&<GlassLayer pull={false}/>}
               <CalendarDays size={19}/>Daily challenge
             </button>
           </div>
@@ -297,8 +355,11 @@ export function Landing({go,scroll}:{go:Go;scroll:ScrollDriver}){
       <div className="sectiontitle"><h2>Choose your game</h2><button onClick={()=>{
         if(scroll.engine)scroll.engine.scrollTo("#pavilion");else document.getElementById("pavilion")?.scrollIntoView();
       }}>The Pavilion <ArrowDown size={16}/></button></div>
-      <div className="cards">{games.map(g=><button className={`poster ${g.art}Art`} aria-label={g.art==="grid"?"Grid":g.title} key={g.tab}
+      <div className="cards">
+        <button className="phoneDaily" aria-label="Daily challenge" onClick={()=>go("Daily")}><Thumbnail art="daily"/><span>Daily</span></button>
+        {games.map(g=><button className={`poster ${g.art}Art`} aria-label={g.art==="grid"?"Grid":g.title} key={g.tab}
         onClick={()=>go(g.tab)}>
+        <Thumbnail art={g.art}/>
         <Preview art={g.art}/>
         <span>{g.title}</span><small>{g.caption}</small><ArrowRight className="posterArrow" size={20}/>
       </button>)}</div>

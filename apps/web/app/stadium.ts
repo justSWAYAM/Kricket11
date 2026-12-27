@@ -84,7 +84,7 @@ function sceneBuilder(scene:T.Scene,aspect:number){
       c.font="bold 40px Georgia";c.textAlign="center";
       for(let i=0;i<8;i++){
         if(i%2){c.fillStyle="#78e5bb";c.fillRect(i*256,0,256,64)}
-        c.fillStyle=i%2?"#101212":"#f6f8f7";c.fillText("Cricket11",128+i*256,46);
+        c.fillStyle=i%2?"#101212":"#f6f8f7";c.fillText("Kricket11",128+i*256,46);
       }
     });ribbon.repeat.x=-8;
     const suites=texture(2048,64,c=>{

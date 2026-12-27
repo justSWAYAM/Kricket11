@@ -312,6 +312,32 @@
   align-items: safe center;
   background: #00100f44;
 }
+.cm .cmBallLabel {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.cmTimer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  min-width: 62px;
+  padding: 4px 7px;
+  border-radius: 20px;
+  background: #78e5bb1a;
+  color: var(--mint);
+  font: 750 14px/1.2 "Manrope Variable", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.cmTimer[data-urgent="true"] {
+  color: #ffb0a2;
+  background: #ff72552b;
+}
 .cmResults details {
   text-align: left;
   margin-top: 12px;

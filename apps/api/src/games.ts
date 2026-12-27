@@ -21,14 +21,15 @@ async function build(db:PrismaClient,day:string){
       LEFT JOIN editorial.picks e ON e.kind='player' AND e.entity_key=p.id
       LEFT JOIN (SELECT player_id,array_agg(DISTINCT team) countries FROM international.appearances GROUP BY player_id) i ON i.player_id=p.id
       GROUP BY p.id,b.name,e.label,e.weight,i.countries ORDER BY p.id`,
-    db.$queryRaw<Totals[]>`
+    db.$queryRaw<(Totals & {threeWicketGames:number})[]>`
       SELECT player_id AS id,franchise AS team,season,count(*)::int AS matches,
         sum(runs)::int AS runs,sum(fours)::int AS fours,sum(sixes)::int AS sixes,
         sum(wickets)::int AS wickets,sum(catches)::int AS catches,
         sum(balls_faced)::int AS balls,sum(dismissals)::int AS outs,
         sum(legal_balls)::int AS legal,sum(conceded)::int AS conceded,
         count(*) FILTER(WHERE runs>=100)::int AS centuries,
-        count(*) FILTER(WHERE wickets=4)::int AS hauls
+        count(*) FILTER(WHERE wickets=4)::int AS hauls,
+        count(*) FILTER(WHERE wickets>=3)::int AS "threeWicketGames"
       FROM ipl.player_match GROUP BY GROUPING SETS ((player_id),(player_id,franchise),(player_id,season))
       ORDER BY player_id,franchise,season`,
     db.setting.findMany(),

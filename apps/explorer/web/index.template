@@ -2,12 +2,12 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cricket11 · IPL and International Explorer</title>
+<title>Kricket11 · IPL and International Explorer</title>
 <style>/*styles.css*/</style>
 <header>
   <div class="wrap">
     <div class="bar">
-      <strong class="brand"><span>◉</span> Cricket11 <small>2.0</small></strong>
+      <strong class="brand"><span>◉</span> Kricket11 <small>2.0</small></strong>
       <nav id="nav" aria-label="Sections"></nav>
     </div>
     <div class="hero">

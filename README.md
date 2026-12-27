@@ -1,8 +1,10 @@
-# Cricket11 2.0
+# Kricket11
+
+For production on Oracle Cloud with Dokploy, follow [the deployment guide](docs/dokploy.md).
 
 The live app runs at [localhost:3011](http://localhost:3011) with Classic and
 local multiplayer Grid (Easy and Hard), [online Grid rooms](docs/grid-online.md), Top 10, Higher or Lower,
-Mystery Player, [Chase Master](http://localhost:3011/#Chase%20Master), the four-game Daily Challenge, and IPL stats search. Start with `docker compose up -d --build`
+Mystery Player, [Chase Master](http://localhost:3011/chase-master), the four-game Daily Challenge, and IPL stats search. Start with `docker compose up -d --build`
 from this folder. Docker restores the bundled cricket data on first startup;
 no Cricsheet download is needed. See [setup and architecture](docs/setup.md) for first-time
 configuration, testing, backups and the distinction between the two databases.

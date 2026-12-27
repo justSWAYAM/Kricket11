@@ -1,7 +1,8 @@
 // Run locally with `node tests/chase-live.mjs` against the Compose stack.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-const sql = `SELECT player_id,count(*),sum(runs),sum(fours),sum(sixes),sum(wickets)
+const sql = `SELECT player_id,count(*),sum(runs),sum(fours),sum(sixes),sum(wickets),
+ sum(catches),count(*) filter(where wickets>=3)
  FROM ipl.player_match GROUP BY player_id`;
 export const careers = execFileSync(
   "docker",
@@ -12,8 +13,8 @@ export const careers = execFileSync(
   .split(/\r?\n/)
   .map((line) => {
     const [id, ...fields] = line.split("|"),
-      [matches, runs, fours, sixes, wickets] = fields.map(Number);
-    return { id, matches, runs, fours, sixes, wickets };
+      [matches, runs, fours, sixes, wickets, catches, threeWicketGames] = fields.map(Number);
+    return { id, matches, runs, fours, sixes, wickets, catches, threeWicketGames };
   });
 export function options({ threshold: t, metric: k }) {
   const sorted = careers.filter((p) => p[k] > t).sort((a, b) => a[k] - b[k]);
@@ -87,6 +88,14 @@ async function live() {
     assert.equal(m.won, level !== "Medium");
   }
   console.log({ seen, categories });
-  assert.equal(categories.size, 5);
+  assert.equal(categories.size, 7);
+  const start = await (await post({ level: "Easy" })).json();
+  const timeout = { id: start.id, ball: 1, player: null };
+  const missed = await (await post(timeout)).json();
+  assert.equal(missed.left, 14);
+  assert.equal(missed.score, 0);
+  assert.equal(missed.history[0].actual, null);
+  assert.deepEqual(await (await post(timeout)).json(), missed);
+  assert.equal((await post({ ...timeout, player: careers[0].id })).status, 409);
 }
 if (process.argv[1]?.endsWith("chase-live.mjs")) await live();

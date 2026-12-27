@@ -10,6 +10,7 @@ import {Admin,Feedback} from "./admin";
 import {Header,Landing} from "./home";
 import {ChevronLeft,Search as SearchIcon} from "lucide-react";
 import {usePageScroll} from "./scroll";
+import {pages,byPath,byRoute,structuredData} from "./site";
 
 type Player={id:string;name:string;matches:number;runs:number;wickets:number;sixes:number};
 const number=(n:number)=>n.toLocaleString("en-IN");
@@ -47,12 +48,14 @@ function Search(){
   </section>;
 }
 
-export default function Home(){
-  return <Progress><App/></Progress>;
+type Props={initialRoute:string;origin:string;nonce:string};
+export default function Kricket(props:Props){
+  return <Progress><App {...props}/></Progress>;
 }
-function App(){
+function App({initialRoute,origin,nonce}:Props){
   const {session:{user},ready}=useProgress();
-  const [route,setTab]=useState("Home");
+  const [route,setTab]=useState(initialRoute);
+  const page=byRoute(route);
   const daily=route.startsWith("Daily/");
   const tab=daily?route.slice(6):route;
   const [showResults,setShowResults]=useState(false);
@@ -63,7 +66,7 @@ function App(){
     setShowResults(results);
     if(results)next="Profile";
     setTab(next);
-    history.pushState({tab:next,results},"",next==="Home"?"/":"#"+next.split("/").map(encodeURIComponent).join("/"));
+    history.pushState({tab:next,results},"",byRoute(next)?.path??"/#"+next.split("/").map(encodeURIComponent).join("/"));
     if(scroll.engine)scroll.engine.scrollTo(0,{immediate:true});
     else window.scrollTo(0,0);
   }
@@ -73,13 +76,27 @@ function App(){
     const restore=()=>{
       setShowResults(history.state?.results===true);
       const name=location.hash.slice(1).replaceAll("%20"," ").replace(/%2f/ig,"/");
-      setTab(["Grid","Top 10","Higher or Lower","Chase Master","Daily","Player stats","Profile","Feedback","Admin",
-        ...dailyGames.map(g=>"Daily/"+g.name)].includes(name)?name:"Home");
+      const legacy=byRoute(name);
+      if(legacy)history.replaceState(history.state,"",legacy.path);
+      setTab(legacy?.route??(["Profile","Feedback","Admin",...dailyGames.map(g=>"Daily/"+g.name)].includes(name)
+        ?name:byPath(location.pathname)?.route??"Home"));
     };
     if(outcome){setTab("Profile");setFailed(outcome==="failed");history.replaceState(null,"","/#Profile")}
     else restore();
     window.addEventListener("popstate",restore);return ()=>window.removeEventListener("popstate",restore);
   },[]);
+  // Native history keeps the downloaded game pack available when offline.
+  useEffect(()=>{
+    document.title=page?.title??`${tab} | Kricket11`;
+    const url=origin+(page?.path??"/");
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href",url);
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content",url);
+    for(const field of ["title","description"] as const){
+      const value=field==="title"?document.title:page?.description??"Kricket11";
+      document.querySelectorAll(`meta[name="${field}"],meta[property="og:${field}"],meta[name="twitter:${field}"]`)
+        .forEach(el=>el.setAttribute("content",value));
+    }
+  },[page,tab,origin]);
   return <>
     <Header go={go} tab={tab} user={user?.name} avatar={ready&&tab==="Home"?avatar:undefined} admin={user?.admin}/>
     <main className={tab==="Home"?"landing":"workspace shell"} data-page={tab}>
@@ -94,6 +111,17 @@ function App(){
       {tab==="Admin"&&user?.admin&&<Admin/>}
       {tab==="Player stats"&&<Search/>}
     </main>
+    {page&&<>
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structuredData(page,origin)).replace(/</g,"\\u003c")}}/>
+      <div className="shell gameGuide">
+        <h2>{page.heading}</h2><p>{page.guide}</p>
+        <div aria-label="Explore Kricket11">{pages.filter(p=>p!==page).map(p=>
+          <a key={p.path} href={p.path} onClick={e=>{
+            if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+            e.preventDefault();go(p.route);
+          }}>{p.name}</a>)}</div>
+      </div>
+    </>}
     <footer className="shell"><span>IPL archive · Regular innings only. Adapted from <a href="https://cricsheet.org/">Cricsheet</a> (<a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a>) and <a href="https://www.wikidata.org/">Wikidata</a> (CC0).</span><button onClick={()=>go("Feedback")}>Feedback</button></footer>
   </>;
 }

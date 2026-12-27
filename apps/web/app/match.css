@@ -51,6 +51,12 @@ body:has(.landing) header{position:absolute;top:0;width:100%;background:linear-g
 .track button[aria-pressed=true]{box-shadow:0 0 40px #78e5bb28}
 img:is([src$="/NZ.webp"],[src$="/ENG.webp"]){filter:brightness(0) invert(.96)}
 body:has(.landing) footer{position:relative}
+.gameGuide{position:relative;padding:24px 0 30px;border-top:1px solid var(--line);color:#b4c3be;font-size:14px;line-height:1.65}
+.gameGuide h2{font:500 25px/1.2 var(--display);color:var(--white);letter-spacing:-.035em;margin:0}
+.gameGuide p{max-width:76ch;margin:8px 0 12px}
+.gameGuide div{display:flex;flex-wrap:wrap;gap:0 20px}
+.gameGuide a{display:inline-flex;align-items:center;min-height:44px;color:var(--mint);text-decoration:none}
+.gameGuide a:hover{text-decoration:underline}
 .landing .stage[inert]{opacity:0;visibility:hidden}
 .landing .stage{transition:opacity .3s,visibility .3s}
 #pavilion{background:linear-gradient(transparent,#101212 130px);padding:clamp(48px,8vh,100px) 0 32px}
@@ -115,6 +121,72 @@ body:has(.landing) footer{position:relative}
   .groundPlate,.ball canvas{transition:none}
 }
 body:has(.workspace){background:var(--black)}
+.phoneArt,.phoneDaily,.phoneLabel,.phonePavilion,.phoneStats{display:none}
+@media(max-width:600px){
+  /* Reserve the bottom two rows and the thumb bar before sizing the stadium. */
+  .landing{
+    --tile:clamp(90px,14.5svh,148px);
+    --dock:calc(94px + env(safe-area-inset-bottom));
+    --sky:max(204px,calc(100svh - var(--tile)*2 - 58px - var(--dock)));
+    position:relative;background:linear-gradient(transparent var(--sky),#101615 var(--sky));
+  }
+  .landing :is(.stadium,.groundPlate){height:calc(var(--sky) + 74px)}
+  .landing .hero{height:var(--sky);min-height:0;align-items:start}
+  .landing .hero:before{bottom:0;background:linear-gradient(#030f16a6,transparent 60%,#10161500 70%,#101615)}
+  .landing .field{padding:calc(var(--sky)*.14) 0 0}
+  .landing .kicker{font-size:10px;margin-bottom:14px;text-shadow:0 2px 6px #000}
+  .landing .hero h1{font-size:min(22vw,calc(var(--sky)*.26));text-shadow:0 3px 18px #001315aa}
+  .landing :is(.cta,.scrollcue,.stage,.gameShelf .sectiontitle button){display:none}
+  .landing .gameShelf{width:100%;padding:0 4% var(--dock);background:#101615}
+  .landing .gameShelf .sectiontitle{height:48px;margin:0}
+  .landing .gameShelf .sectiontitle h2{font-size:clamp(25px,7.2vw,32px)}
+  .landing .cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .landing .cards button{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    grid-column:auto;min-height:0;height:var(--tile);padding:6px 2px;gap:5px;
+    border-radius:21px;border:1px solid color-mix(in srgb,var(--glow) 19%,transparent);
+    background:radial-gradient(ellipse at 50% 25%,color-mix(in srgb,var(--glow) 22%,transparent),transparent 90%),#181f20;
+    box-shadow:inset 0 1px #ffffff0a;color:var(--glow);text-align:center;
+  }
+  .landing .phoneDaily{--glow:#78e5bb}
+  .landing .gridArt{--glow:#69d3e8}
+  .landing .cards :is(.gamePreview,.posterArrow,small,.kitPreview div){display:none}
+  .landing .cards :is(.phoneArt,.kitPreview){
+    position:static;display:block;width:76%;max-width:100px;height:59%;transform:none;
+    filter:drop-shadow(0 5px 6px #0004);
+  }
+  .landing .cards .kitPreview svg{width:100%;height:100%;filter:hue-rotate(108deg)}
+  .landing .cards button span{font:730 clamp(11px,3.25vw,15px)/1.14 "Manrope Variable",sans-serif;letter-spacing:-.035em;color:var(--white)}
+  .landing #pavilion{padding-top:20px}
+  body:has(.landing) footer{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+
+  body:has(.landing) header{
+    position:fixed;inset:auto 0 0;padding:8px 3.5% calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(transparent,#0a100fe6);pointer-events:none;
+  }
+  body:has(.landing) .bar{
+    width:100%;height:66px;display:grid;grid-template-columns:repeat(5,1fr);gap:0;
+    pointer-events:auto;border-radius:34px;padding:4px;border:1px solid #ffffff26;
+    background:#202826ed;box-shadow:0 8px 24px #0006,inset 0 1px #ffffff14;
+    backdrop-filter:blur(18px);
+  }
+  body:has(.landing) .bar :is(nav,.utilities){display:contents}
+  body:has(.landing) .bar :is(.brand span,.profile span,.adminLink){display:none}
+  body:has(.landing) .bar .phoneLabel{display:flex;font-weight:inherit}
+  body:has(.landing) .bar :is(.brand,.phonePavilion,.phoneStats,.profile,.toggle){
+    display:flex;flex-direction:column;gap:4px;width:100%;min-width:0;height:56px;padding:0;
+    font:650 11px/1.1 "Manrope Variable",sans-serif;color:#d3dfdb;border:0;box-shadow:none;background:none;
+    border-radius:30px;-webkit-tap-highlight-color:transparent;
+  }
+  body:has(.landing) .bar button:is([aria-current="location"],[aria-expanded="true"]){color:var(--mint);background:#78e5bb17}
+  body:has(.landing) .bar :is(.brand svg,.profile img,.toggle svg){width:22px;height:22px}
+  body:has(.landing) .bar .menu{order:5}
+  body:has(.landing) .bar .popover{
+    top:auto;bottom:70px;right:0;transform-origin:bottom right;width:min(270px,85vw);
+    max-height:calc(100svh - 112px - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;
+    background:#18201f;
+  }
+}
 .workspace .pageTitle h1{transform:none;text-transform:none;letter-spacing:-.05em;margin:0}
 .workspace .gamePanel:not(:empty),.workspace>section,.workspace>form{background:#141d31;box-shadow:0 16px 44px #02061030}
 .workspace[data-page=Grid]{max-width:1060px}

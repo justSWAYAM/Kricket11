@@ -2,7 +2,7 @@ import type {NextRequest} from "next/server";
 
 async function proxy(req:NextRequest) {
   const path = req.nextUrl.pathname.slice(4);
-  if (!(req.method==="GET" && ["/mystery","/players","/games","/me","/admin","/auth/google","/auth/google/callback"].includes(path)) &&
+  if (!(req.method==="GET" && ["/mystery","/mystery/practice","/players","/games","/me","/admin","/auth/google","/auth/google/callback"].includes(path)) &&
       !(req.method==="POST" && ["/chase","/mystery","/auth/login","/auth/register","/auth/logout","/profile","/sync","/feedback","/admin"].includes(path))) {
     return new Response(null,{status:404});
   }

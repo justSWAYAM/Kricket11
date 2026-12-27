@@ -12,10 +12,11 @@ export function proxy(request:NextRequest){
     "frame-ancestors 'none'","form-action 'self'"
   ].join("; ");
   const headers=new Headers(request.headers);
+  headers.set("x-nonce",nonce);
   headers.set("content-security-policy",policy);
   const response=NextResponse.next({request:{headers}});
   response.headers.set("content-security-policy",policy);
   response.headers.set("cache-control","private, no-store");
   return response;
 }
-export const config={matcher:"/"};
+export const config={matcher:["/","/cricket-grid","/top-10","/higher-or-lower","/chase-master","/daily-challenge","/mystery-player","/ipl-player-stats"]};

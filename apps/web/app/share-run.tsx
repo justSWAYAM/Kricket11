@@ -11,7 +11,7 @@ function ShareDialog({score,close}:{score:number;close:()=>void}){
   const [card,setCard]=useState<Card>();
   const [notice,setNotice]=useState("");
   const [failed,setFailed]=useState(false);
-  const caption=`I got ${score} in a row on Cricket11 Higher or Lower. Can you beat my IPL streak? ${location.origin}/#Higher%20or%20Lower`;
+  const caption=`I got ${score} in a row on Kricket11 Higher or Lower. Can you beat my IPL streak? ${location.origin}/higher-or-lower`;
   useEffect(()=>{
     const el=dialog.current!;
     el.showModal();
@@ -48,7 +48,7 @@ function ShareDialog({score,close}:{score:number;close:()=>void}){
     onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
     <div className="storyBody">
       <button className="closeStory" aria-label="Close sharing" onClick={()=>dialog.current?.close()}><X size={19}/></button>
-      <div className="storyPreview">{card?<img src={card.src} alt={`Cricket11 Higher or Lower: ${score} in a row`}/>:
+      <div className="storyPreview">{card?<img src={card.src} alt={`Kricket11 Higher or Lower: ${score} in a row`}/>:
         <span role="status">{failed?"Image unavailable":"Making your card…"}</span>}</div>
       <div className="storyActions">
         <h2 id="storyTitle">Share your streak</h2>

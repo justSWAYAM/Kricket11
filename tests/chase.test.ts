@@ -76,13 +76,23 @@ test("each shot meets the blade after the bounce, stays visible and reaches its 
   }
 });
 const pool = Object.entries(thresholds).flatMap(([metric, levels]) =>
-  levels.map((threshold) => ({ metric, threshold, cuts: null, max: 6 }) as Question),
+  levels.map((threshold) => {
+    const values = Array.from({ length: 20 }, (_, i) => threshold + i + 1);
+    return { metric, threshold, ...distribution(values, threshold)! } as Question;
+  }),
 );
+test("the closest qualifying answer can hit six even at low wicket thresholds", () => {
+  for (const q of pool) {
+    assert.equal(reward(q.threshold, q.threshold, q.cuts), 0);
+    assert.equal(reward(q.threshold + 1, q.threshold, q.cuts), 6);
+  }
+});
 test("balanced unique decks and reachable targets", () => {
   for (const target of Object.values(targets)) {
     const deck = draw(pool, target);
     assert.equal(new Set(deck).size, 15);
-    for (const category in thresholds) assert.equal(deck.filter((q) => q.metric === category).length, 3);
+    assert.equal(new Set(deck.slice(0,7).map(q=>q.metric)).size,7);
+    for (const category in thresholds) assert.ok([2,3].includes(deck.filter((q) => q.metric === category).length));
     deck.forEach((q, i) => assert.notEqual(q.metric, deck[i - 1]?.metric));
   }
   assert.throws(() => draw(pool, 91));
@@ -90,7 +100,7 @@ test("balanced unique decks and reachable targets", () => {
 test("missing data, duplicates, early and last-ball wins and loss", () => {
   for (const target of [6, 90, 91]) {
     const match: Match = { deck: draw(pool, 26), target, history: [] };
-    const player = { id: "", runs: 0, wickets: 0, fours: 0, sixes: 0, matches: 0 };
+    const player = { id: "", runs: 0, wickets: 0, fours: 0, sixes: 0, matches: 0, catches: 0, threeWicketGames: 0 };
     const first = match.deck[0];
     player[first.metric] = NaN;
     assert.throws(() => deliver(match, 1, player, ""));

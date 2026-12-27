@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {Eye,XCircle} from "lucide-react";
+import {Database,Eye,XCircle} from "lucide-react";
 import {SuccessMark} from "./marks";
 import {matchDay,type Pack,type Ranking} from "@cricket/game-engine";
 import {Grid} from "./grid";
@@ -9,9 +9,11 @@ import {Picker,playerIndex,type Index} from "./players";
 import {Difficulty} from "./segments";
 import {HigherLower} from "./higher-lower";
 import dynamic from "next/dynamic";
-const Chase=dynamic(()=>import("./chase/game"),{ssr:false,loading:()=><p>Opening the stadium…</p>});
 import {Victory} from "./victory";
-import {Daily,DailyGoal,Mystery} from "./daily";
+import {Daily,DailyGoal,Mystery,dailyGames} from "./daily";
+
+const Chase=dynamic(()=>import("./chase/game"),{ssr:false,loading:()=><p>Opening the stadium…</p>});
+const gameTabs=new Set(["Daily","Chase Master",...dailyGames.map(g=>g.name)]);
 
 function TopTen({day,game,index,limit}:{day:string;game:Ranking;index:Index;limit:number}){
   const [guesses,setGuesses]=useState<string[]>([]);
@@ -124,6 +126,10 @@ export function Games({tab,daily,go}:{tab:string;daily:boolean;go:(name:string)=
       </>}
       {tab==="Higher or Lower"&&ready&&<HigherLower key={user?.id??"guest"} pack={pack} index={index} daily={daily}/>}
       {tab==="Chase Master"&&ready&&(pack.chase?<Chase key={user?.id??"guest"} config={pack.chase} index={index} day={pack.day} go={go}/>:<p>Reconnect to load Chase Master.</p>)}
-    </div>:!error&&["Daily","Mystery Player","Grid","Top 10","Higher or Lower","Chase Master"].includes(tab)&&<p>Loading games…</p>}
+    </div>:!error&&gameTabs.has(tab)&&<p>Loading games…</p>}
+    {gameTabs.has(tab)&&<aside className="dataNote">
+      <Database size={16} aria-hidden="true"/>
+      <span><strong>Player data</strong> We update our database regularly to keep IPL records current. Sorry if a player is missing or their stats are out of date.</span>
+    </aside>}
   </>;
 }

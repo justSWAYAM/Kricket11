@@ -1,0 +1,150 @@
+# Docker Compose (not Swarm). Publish only ingress:3011 via Dokploy Domains.
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  logging:
+    driver: local
+    options: {max-size: "10m", max-file: "3"}
+
+x-runtime: &runtime
+  WEB_ORIGIN: ${WEB_ORIGIN:?Set the HTTPS origin without a trailing slash}
+  TRUST_INGRESS: "true"
+
+x-api: &api-image
+  build:
+    context: .
+    dockerfile: infrastructure/node.Dockerfile
+    target: production-api
+  cap_drop: [ALL]
+  mem_limit: 768m
+
+services:
+  db:
+    <<: *service
+    build: &pg-build
+      context: .
+      dockerfile: infrastructure/services.Dockerfile
+      target: database
+    mem_limit: 2304m
+    shm_size: 256m
+    environment:
+      POSTGRES_DB: cricket
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Use a unique 64-character hex secret}
+    volumes: ["pgdata:/var/lib/postgresql"]
+    networks: [storage]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d cricket"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  seed:
+    build: *pg-build
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [storage]
+    volumes:
+      - ./infrastructure/cricket.dump:/seed.dump:ro
+      - ./infrastructure/seed.sh:/seed.sh:ro
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: cricket
+      API_PASSWORD: ${API_PASSWORD:?Use a different 64-character hex secret}
+      REQUIRE_STRONG_PASSWORDS: "true"
+    command: ["sh","/seed.sh"]
+  migrate:
+    build:
+      context: .
+      dockerfile: infrastructure/node.Dockerfile
+      target: migration
+    cap_drop: [ALL]
+    mem_limit: 768m
+    networks: [storage]
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@db:5432/cricket?schema=app
+  api:
+    <<: [*service,*api-image]
+    networks: [storage,backend]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment:
+      <<: *runtime
+      DATABASE_URL: &api-url postgresql://cricket_api:${API_PASSWORD:?}@db:5432/cricket
+      HOST: 0.0.0.0
+      GRID_EXTERNAL: "true"
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_ADMIN_EMAILS: ${GOOGLE_ADMIN_EMAILS:-}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4011/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+  grid:
+    <<: [*service,*api-image]
+    networks: [storage,backend,default]
+    depends_on:
+      api: {condition: service_healthy}
+    command: ["node","apps/api/dist/grid-server.js"]
+    environment:
+      <<: *runtime
+      DATABASE_URL: *api-url
+      API_ORIGIN: http://api:4011
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4012/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+  web:
+    <<: *service
+    networks: [default,backend]
+    cap_drop: [ALL]
+    mem_limit: 1536m
+    build:
+      context: .
+      dockerfile: infrastructure/node.Dockerfile
+      target: web
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      <<: *runtime
+      API_ORIGIN: http://api:4011
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+  ingress:
+    <<: *service
+    build:
+      context: .
+      dockerfile: infrastructure/services.Dockerfile
+      target: ingress
+    mem_limit: 384m
+    expose: ["3011"]
+    depends_on:
+      web: {condition: service_healthy}
+      grid: {condition: service_healthy}
+    environment:
+      WEB_ORIGIN: ${WEB_ORIGIN:?}
+      TRAEFIK_IP: ${TRAEFIK_IP:?Supply the exact private IPv4 of the Dokploy proxy}
+    command: ["sh","/start-ingress.sh"]
+    volumes:
+      - ./infrastructure/nginx.conf:/etc/nginx/site.template:ro
+      - ./infrastructure/start-ingress.sh:/start-ingress.sh:ro
+    healthcheck:
+      test: ["CMD","nginx","-t"]
+      interval: 20s
+      timeout: 4s
+      retries: 5
+
+volumes:
+  pgdata:
+networks:
+  default: {}
+  storage: {internal: true}
+  backend: {}

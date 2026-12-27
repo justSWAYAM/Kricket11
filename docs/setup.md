@@ -1,4 +1,4 @@
-# Running Cricket11
+# Running Kricket11
 
 Run commands from the repository root. Docker Desktop with Compose v2 is
 sufficient for local development. The first startup restores the bundled
@@ -250,6 +250,8 @@ Daily Top 10 uses all-time and season tables with 16 and 24 attempts respectivel
 
 ## Security, monitoring and deployment
 
+For OCI and Dokploy use [the production Compose runbook](dokploy.md).
+
 `docs/urls.json` is the complete HTTP, WebSocket, asset and monitoring
 inventory with access rules and limits. Only the ingress publishes a public
 port (`127.0.0.1:3011` locally); API, Grid, database and monitoring stay on
@@ -268,8 +270,12 @@ Docker networks or loopback.
 - **Abuse limits:** NGINX limits per client IP for the site (40r/s, burst 120,
   48 connections), API (12r/s, burst 40), auth (20r/m, burst 12) and
   WebSocket upgrades (10r/s, burst 30, 64 connections). Fastify applies a
-  240/minute global API limit plus route limits: auth/profile/Google 20/m,
-  sync 30/m, Mystery guesses 120/m, feedback 5/m and admin actions 30/m.
+  240/minute aggregate API limit plus route limits: registration 5/hour,
+  login 20/min per IP and 10/min per username, profile/Google 20/min,
+  sync 30/min, Mystery guesses 120/min, Chase 120/min including at most
+  15 starts, feedback 5/min and admin actions 30/min. Ingress also caps
+  aggregate dynamic traffic at 60/s, concurrent dynamic requests at 64,
+  auth at 5/s and WebSocket upgrades at 30/s with at most 1,000 connections.
   Bodies are capped at 32 KiB with request timeouts; database queries time out
   at 3–7 seconds.
 - **WebSockets:** `/grid-live` caps payloads at 1 KiB, disables compression,
@@ -293,7 +299,7 @@ docker compose -f compose.yaml -f compose.monitoring.yaml up -d --build --wait
 ```
 
 Prometheus scrapes `api:4011/metrics` and every Grid replica through Docker
-DNS; Grafana loads the provisioned **Cricket11 · Operations** dashboard and
+DNS; Grafana loads the provisioned **Kricket11 · Operations** dashboard and
 alerts. Both UIs bind to localhost only: Prometheus at
 http://127.0.0.1:9090 and Grafana at http://127.0.0.1:3012 (user `admin`,
 password from `GRAFANA_PASSWORD_FILE`, default
@@ -303,7 +309,7 @@ publicly.
 
 For a production host, create `.env` from `.env.example` with random
 `POSTGRES_PASSWORD` and `API_PASSWORD`, the real `WEB_ORIGIN` (no trailing
-slash, e.g. `https://cricket11.example`), optional Google credentials and an
+slash, e.g. `https://kricket11.example`), optional Google credentials and an
 absolute `GRAFANA_PASSWORD_FILE` outside the repository. Put TLS and DDoS
 protection in front—Caddy/Nginx/ALB or Cloudflare Tunnel—forwarding the
 original `Host` to `127.0.0.1:3011`. If the TLS proxy is on another private

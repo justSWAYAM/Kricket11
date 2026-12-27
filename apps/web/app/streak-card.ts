@@ -52,7 +52,7 @@ export async function streakCard(score:number){
     c.font=serif?`500 ${size}px "Newsreader Variable", Georgia, serif`:`800 ${size}px "Manrope Variable", sans-serif`;
     c.letterSpacing=`${spacing}px`;c.fillStyle=color;c.fillText(text,540+spacing/2,y,950);
   };
-  type("Cricket11",280,86,white,-4,true);
+  type("Kricket11",280,86,white,-4,true);
   type("HIGHER OR LOWER",449,41,mint,8);
   const digits=String(score);
   c.font='800 540px "Manrope Variable", sans-serif';
@@ -79,7 +79,7 @@ export async function streakCard(score:number){
   type("Can you beat my streak?",1550,82,white,-3,true);
   type("IPL CAREER STATS",1640,30,mint,6);
   return new Promise<File>((resolve,reject)=>canvas.toBlob(blob=>{
-    if(blob)resolve(new File([blob],`cricket11-streak-${score}.png`,{type:"image/png"}));
+    if(blob)resolve(new File([blob],`kricket11-streak-${score}.png`,{type:"image/png"}));
     else reject(Error("PNG export failed"));
   },"image/png"));
 }

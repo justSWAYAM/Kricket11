@@ -1,6 +1,6 @@
 apiVersion: 1
 datasources:
-  - name: Cricket11
+  - name: Kricket11
     uid: cricket11-prom
     type: prometheus
     access: proxy

@@ -17,11 +17,19 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString, max: 8,c
 const api = Fastify({logger:true,disableRequestLogging:true,bodyLimit:4096,requestTimeout:10000,
   trustProxy:process.env.TRUST_INGRESS==="true"?(_address,hop)=>hop===0:false});
 await api.register(cookie);
-await api.register(rateLimit,{max:240,timeWindow:"1 minute",cache:20000});
+await api.register(rateLimit,{global:false,max:240,timeWindow:"1 minute",cache:20000});
+// Route-specific buckets otherwise replace the default instead of sharing it.
+const aggregate=api.createRateLimit();
+api.addHook("onRequest",async(req,reply)=>{
+  if(req.routeOptions.url==="/health"||req.routeOptions.url==="/metrics")return;
+  const limit=await aggregate(req);
+  if(!limit.isAllowed&&limit.isExceeded)
+    return reply.code(429).header("Retry-After",limit.ttlInSeconds).send({error:"Too many requests. Try again shortly."});
+});
 metrics(api);
 api.setErrorHandler((err,req,reply)=>{
   const status=(err as {statusCode?:number}).statusCode??500;
-  if(status>=500)req.log.error({route:req.routeOptions.url,status,code:(err as {code?:string}).code,error:(err as Error).message},"Request failed");
+  if(status>=500)req.log.error({route:req.routeOptions.url,status,code:(err as {code?:string}).code},"Request failed");
   return reply.code(status).send({error:status===429?"Too many requests. Try again shortly.":status>=500?"Service unavailable":"Invalid request"});
 });
 const games=gameCache(db);

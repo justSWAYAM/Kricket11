@@ -1,5 +1,5 @@
 {
-  "uid":"cricket11","title":"Cricket11 · Operations","schemaVersion":39,
+  "uid":"cricket11","title":"Kricket11 · Operations","schemaVersion":39,
   "time":{"from":"now-30m","to":"now"},"refresh":"15s",
   "panels":[
     {"id":1,"type":"stat","title":"Healthy API & gateways (expect 3)","gridPos":{"x":0,"y":0,"w":8,"h":5},"targets":[{"refId":"A","expr":"sum(up{job=~\"api|grid\"})","instant":true}]},

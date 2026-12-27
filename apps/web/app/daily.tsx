@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {ArrowRight,ChartNoAxesColumn,ChevronDown,ChevronsDown,ChevronsUp,Flame,Globe2,Grid2X2,ListOrdered,Shield,Shirt,Trophy,UserRoundSearch} from "lucide-react";
+import {ArrowRight,ChartNoAxesColumn,ChevronDown,ChevronsDown,ChevronsUp,Flame,Globe2,Grid2X2,ListOrdered,Shield,Shirt,Shuffle,Trophy,UserRoundSearch} from "lucide-react";
 import {SuccessMark} from "./marks";
-import {dailyWins,type mysteryClues,type MysteryProfile,type Pack} from "@cricket/game-engine";
+import {dailyWins,mysteryClues,mysteryScore,shuffled,type MysteryProfile,type Pack} from "@cricket/game-engine";
 import {Picker,type Index} from "./players";
 import {request,useProgress} from "./progress";
 import {Segments} from "./segments";
@@ -61,6 +61,9 @@ export function Mystery({index,day}:{index:Index;day:string}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [retry,setRetry]=useState(false);
+  const [practice,setPractice]=useState<{target:MysteryProfile;guesses:Guess[]}>();
+  const catalog=useRef<Map<string,MysteryProfile>>(new Map());
+  const deck=useRef<MysteryProfile[]>([]);
   const field=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     let live=true;
@@ -72,18 +75,45 @@ export function Mystery({index,day}:{index:Index;day:string}){
     }).catch(()=>{if(live)setError("Couldn’t load your game. Reload to try again.")});
     return ()=>{live=false};
   },[accountId,day]);
-  const guesses=retry?[]:run?.guesses??[];
+  const guesses=practice?.guesses??(retry?[]:run?.guesses??[]);
   const last=guesses.at(-1);
   const won=last?.score===100;
   const exhausted=!won&&guesses.length>=budget;
-  const answer=retry?undefined:run?.answer;
+  const answer=practice?(won||exhausted?practice.target:undefined):retry?undefined:run?.answer;
+  async function playMore(){
+    if(busy||!run?.answer)return;
+    setBusy(true);setError("");
+    try{
+      if(!catalog.current.size){
+        const profiles=await request<MysteryProfile[]>("mystery/practice");
+        catalog.current=new Map(profiles.map(p=>[p.id,p]));
+      }
+      if(!deck.current.length){
+        const pool=[...catalog.current.values()].filter(p=>p.matches>=50&&p.id!==run.answer?.id);
+        deck.current=shuffled(pool);
+        if(practice&&deck.current.at(-1)?.id===practice.target.id)deck.current.unshift(deck.current.pop()!);
+      }
+      const target=deck.current.pop();
+      if(!target)throw Error("No practice players available.");
+      setPractice({target,guesses:[]});
+    }catch{setError("Couldn’t load practice. Tap Play more to retry.")}
+    finally{setBusy(false)}
+  }
   useEffect(()=>{
-    if(!run||!won)return;
+    if(!run||!won||practice)return;
     record({key:"mystery:"+day,day,game:"Mystery Player",score:1,total:1,
       detail:`${run.guesses.length}/${run.budget} guesses · Round ${run.round}`,playedAt:new Date().toISOString()});
-  },[run,won,record,day]);
+  },[run,won,practice,record,day]);
   async function select(player:string){
     if(!run||busy||won||exhausted)return;
+    if(practice){
+      const profile=catalog.current.get(player);
+      if(!profile){setError("Choose a player with a complete profile.");return}
+      const {target}=practice;
+      const guess={...profile,score:mysteryScore(profile,target),clues:mysteryClues(profile,target)};
+      setError("");setPractice({target,guesses:[...guesses,guess]});
+      return;
+    }
     setBusy(true);setError("");
     try{
       const next=await request<Run>("mystery",{day,player,budget,round:run.round+Number(retry),accountId});
@@ -96,10 +126,12 @@ export function Mystery({index,day}:{index:Index;day:string}){
   },[busy,last,won,exhausted]);
   if(!run)return <p role="status">{error||"Loading today’s player…"}</p>;
   return <div className="mystery">
-    <div className="dailySummary"><span className="eyebrow">Round {run.round+Number(retry)}</span>
+    <div className="dailySummary"><span className="eyebrow">{practice?"Practice":`Round ${run.round+Number(retry)}`}</span>
       <b>{guesses.length} / {budget} guesses</b></div>
     <div className="guessMeter"><i style={{width:`${100*guesses.length/budget}%`}}/></div>
-    {!answer&&<p>Guess any IPL player to get clues. Today’s player has played at least 50 matches.</p>}
+    {practice&&<div className="practiceBar"><span>Practice won’t affect your daily result.</span>
+      <button onClick={()=>{setPractice(undefined);setBudget(run.budget??20);setError("")}}>Back to daily</button></div>}
+    {!answer&&<p>Guess any IPL player to get clues. The hidden player has played at least 50 matches.</p>}
     <details><summary>How scores work <ChevronDown size={15}/></summary>
       <p>Each tile compares your guess with the hidden player. More or fewer tells you how many matches to look for next. Same role means the subtype differs.</p>
       <p>Higher scores mean a closer guess. Only the right name scores 100. A grey team tile means one or both players have no confirmed 2027 contract, so team doesn’t count.</p>
@@ -112,12 +144,16 @@ export function Mystery({index,day}:{index:Index;day:string}){
         options={[10,20,100].map(n=>({value:String(n),label:String(n)}))}/>
     </div>}
     {!won&&!exhausted&&<div ref={field}><Picker index={index} used={guesses.map(g=>g.id)} select={select} disabled={busy}/></div>}
-    <div role="status">{error|| (busy?"Scoring…":answer?<div className="mysteryAnswer">
-      <span className="eyebrow">{won?"You got it!":"Out of guesses"} · Today’s player</span>
+    <div role="status">{error|| (busy?(answer?"Drawing a player…":"Scoring…"):answer?<div className="mysteryAnswer">
+      <span className="eyebrow">{won?"You got it!":"Out of guesses"} · {practice?"Practice":"Today’s player"}</span>
       <h2>{index.name(answer.id)}</h2>
       <span>{[answer.country,answer.team,answer.role,`${answer.matches} IPL matches`].filter(Boolean).join(" · ")}</span>
     </div>:null)}</div>
-    {exhausted&&<button onClick={()=>{setRetry(true);setError("")}}>Try again</button>}
+    {answer&&<div className="mysteryActions">
+      {exhausted&&!practice&&<button disabled={busy} onClick={()=>{setRetry(true);setError("")}}>Try again</button>}
+      <button className="playMore" disabled={busy} onClick={playMore}><Shuffle size={16}/>Play more</button>
+      <small>Unlimited practice · Random players</small>
+    </div>}
     <div className="clueColumns">{columns.map(k=>{
       const Icon=columnIcons[k];
       return <span key={k}><Icon aria-hidden="true" size={17}/>{labels[k]}</span>;

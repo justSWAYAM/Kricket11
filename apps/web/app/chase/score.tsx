@@ -1,8 +1,9 @@
 import { zone, zones } from "./physics";
 
-const verbs = { runs: "scored", fours: "hit", sixes: "hit", matches: "played", wickets: "taken" };
+const verbs = { runs: "scored", fours: "hit", sixes: "hit", matches: "played", wickets: "taken",
+  catches: "taken", threeWicketGames: "taken" };
 export type Question = { metric: keyof typeof verbs; threshold: number };
-type Delivery = { name: string; player: string; runs: number; actual: number };
+type Delivery = { name: string; player: string | null; runs: number; actual: number | null };
 export type Match = {
   id: string;
   question: Question | null;
@@ -13,10 +14,18 @@ export type Match = {
   history: Delivery[];
 };
 export const number = (n: number) => n.toLocaleString("en-IN");
-export const prompt = (q: Question) =>
-  `Name a player who has ${verbs[q.metric]} more than ${number(q.threshold)} ${q.metric} in IPL history.`;
+const stat = (q: Question, value: number) => {
+  if (q.metric === "threeWicketGames") return `${value} games with 3+ wickets`;
+  return `${number(value)} ${q.metric}`;
+};
+export function prompt(q: Question) {
+  if (q.metric === "threeWicketGames") return `Who took 3+ wickets in more than ${q.threshold} IPL matches?`;
+  if (q.metric === "catches") return `Who has taken more than ${q.threshold} IPL catches?`;
+  return `Name a player who has ${verbs[q.metric]} more than ${number(q.threshold)} ${q.metric} in IPL history.`;
+}
 export const category = (q: Question) =>
-  q.metric === "matches" ? "Appearances" : q.metric === "wickets" ? "Bowling" : "Batting";
+  q.metric === "matches" ? "Appearances" : q.metric === "catches" ? "Fielding" :
+    q.metric === "wickets" || q.metric === "threeWicketGames" ? "Bowling" : "Batting";
 export function Board({ match: m, name, avatar }: { match: Match; name: string; avatar: string }) {
   const need = Math.max(0, m.target - m.score),
     played = m.history.length;
@@ -86,10 +95,10 @@ export function Feedback({ match, question, next }: { match: Match; question: Qu
         {z.title} +{runs}
       </strong>
       <b>
-        {name} · {number(actual)} {question.metric}
+        {actual === null ? "Time’s up" : `${name} · ${stat(question, actual)}`}
       </b>
       <span>
-        {runs
+        {actual === null ? "No answer submitted in 30 seconds." : runs
           ? `${+(((actual - t) * 100) / t).toFixed(2)}% above ${number(t)}.${runs === 1 ? " Aim closer next time." : ""}`
           : `You needed more than ${number(t)}.`}
       </span>
@@ -147,7 +156,7 @@ export function Results({
               {prompt(questions[i])}
               <br />
               <b style={{ color: zone(b.runs).color }}>
-                {b.name} · {number(b.actual)} {questions[i].metric} · +{b.runs}
+                {b.name}{b.actual !== null && ` · ${stat(questions[i], b.actual)}`} · +{b.runs}
               </b>
             </li>
           ))}

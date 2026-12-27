@@ -149,7 +149,7 @@ with sync_playwright() as pw:
     assert page.evaluate("shared.files[0].type==='image/png' && shared.files[0].size>10000 && !shared.text")
     click("WhatsApp")
     assert "23 in a row" in page.evaluate("window.shared.text")
-    assert page.evaluate("shared.files[0].name")=="cricket11-streak-23.png"
+    assert page.evaluate("shared.files[0].name")=="kricket11-streak-23.png"
     page.keyboard.press("Escape")
     results=page.evaluate("JSON.parse(localStorage.getItem('history:guest')).filter(r=>r.game==='Higher or Lower')")
     assert len(results)==1 and (results[0]["score"],results[0]["total"])==(23,24)

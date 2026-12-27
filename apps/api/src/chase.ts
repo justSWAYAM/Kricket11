@@ -8,7 +8,7 @@ import { deliver, draw, summary, targets, type Match } from "./chase-engine.js";
 
 const input = z.union([
   z.object({ level: z.enum(Object.keys(targets) as (keyof typeof targets)[]) }).strict(),
-  z.object({ id: z.uuid(), ball: z.int().positive(), player: z.string().min(1).max(100) }).strict(),
+  z.object({ id: z.uuid(), ball: z.int().positive(), player: z.string().min(1).max(100).nullable() }).strict(),
 ]);
 type State = Match & { version: string };
 
@@ -18,10 +18,16 @@ export function chaseRoutes(
   identity: ReturnType<typeof accounts>,
   games: ReturnType<typeof gameCache>,
 ) {
+  const starts=api.createRateLimit({max:15,timeWindow:"1 minute"});
   api.post("/chase", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
     const parsed = input.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid match or player" });
     const body = parsed.data;
+    if ("level" in body) {
+      const limit=await starts(req);
+      if(!limit.isAllowed&&limit.isExceeded)
+        return reply.code(429).header("Retry-After",limit.ttlInSeconds).send({error:"Too many starts. Try again shortly."});
+    }
     const [{ chase, pack }, user] = await Promise.all([games(), identity(req)]);
     const owner = user?.id ?? null;
     if (pack.disabled.includes("Chase Master")) return reply.code(409).send({ error: "Game paused" });
@@ -47,10 +53,10 @@ export function chaseRoutes(
       if (old || ball !== state.history.length + 1 || !summary(state).question)
         return { error: "This delivery is no longer active." };
       if (chase.version !== state.version) return { error: "IPL data changed. Restart for the new edition." };
-      const p = chase.players.get(player);
-      if (!p || !Number.isSafeInteger(p[state.deck[ball - 1].metric]))
+      const p = player === null ? null : chase.players.get(player);
+      if (p === undefined || (p && !Number.isSafeInteger(p[state.deck[ball - 1].metric])))
         return { error: "Statistic unavailable. Select another player." };
-      const next = deliver(state, ball, p, p.name);
+      const next = deliver(state, ball, p, p?.name ?? "");
       await tx.chaseMatch.update({ where: { id }, data: { state } });
       return { id, ...next };
     });

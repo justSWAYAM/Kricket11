@@ -43,6 +43,24 @@ with sync_playwright() as pw:
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     page.reload()
     expect(page.locator(".mysteryAnswer h2")).to_have_text(players[target]["name"])
+    daily = page.request.get(origin+"/api/mystery").json()
+    # Force the shuffle to keep its source order for two known practice wins.
+    page.evaluate("window.savedRandom=Math.random; Math.random=()=>0.999999")
+    with page.expect_response(origin+"/api/mystery/practice") as response:
+        page.get_by_role("button",name="Play more").click()
+    profiles = response.value.json()
+    assert all("score" not in p and "clues" not in p for p in profiles)
+    pool = [p["id"] for p in profiles if p["matches"]>=50 and p["id"]!=target]
+    for i in range(2):
+        if i:
+            page.get_by_role("button",name="Play more").click()
+        pick(pool.pop())
+        expect(page.locator(".guessList b")).to_have_text("100")
+        expect(page.locator(".dailyGoal button")).to_contain_text("0/4")
+    page.evaluate("Math.random=window.savedRandom")
+    assert page.request.get(origin+"/api/mystery").json()==daily
+    page.get_by_role("button",name="Back to daily").click()
+    expect(page.locator(".mysteryAnswer h2")).to_have_text(players[target]["name"])
     page.get_by_role("button", name="Try again").click()
     expect(page.locator(".mysteryAnswer")).to_have_count(0)
     page.get_by_role("radio", name="100", exact=True).click()

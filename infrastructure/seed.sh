@@ -1,5 +1,12 @@
 #!/bin/sh
 set -eu
+if [ "${REQUIRE_STRONG_PASSWORDS:-false}" = true ]; then
+  for secret in "$PGPASSWORD" "$API_PASSWORD"; do
+    case "$secret" in *[!0-9a-fA-F]*) echo 'Expected hex database secrets' >&2; exit 1;; esac
+    [ "${#secret}" -eq 64 ] || { echo 'Expected 64-character database secrets' >&2; exit 1; }
+  done
+  [ "$PGPASSWORD" != "$API_PASSWORD" ] || { echo 'Use distinct database secrets' >&2; exit 1; }
+fi
 if [ "$(psql -Atc "SELECT to_regclass('ipl.snapshot') IS NULL")" = t ]; then
   snapshot=/seed.dump
   if [ -s /snapshots/cricket.dump ]; then

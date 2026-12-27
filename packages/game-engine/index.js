@@ -62,10 +62,12 @@ export function solution(cells,used=[]){
   return cells.every((_,i)=>place(i,new Set(used)))?result:null;
 }
 
+const EASY_TEAMS=TEAMS.filter(t=>!["DQ","KTK","PWI"].includes(t.code));
 export function makeGrid(players,hard=false,random=Math.random,team=""){
   const pick=(pool,n)=>shuffled(pool,random).slice(0,n).map(x=>x.code);
   if(team&&!hard){
-    const others=TEAMS.filter(t=>t.code!==team);
+    if(!EASY_TEAMS.some(t=>t.code===team))throw Error("Team unavailable in Easy Grid");
+    const others=EASY_TEAMS.filter(t=>t.code!==team);
     const eligible=others.filter(t=>players.filter(p=>p.tags.includes(team)&&p.tags.includes(t.code)).length>=2);
     for(let i=0;i<200;i++){
       const rows=pick(eligible,3);
@@ -77,7 +79,7 @@ export function makeGrid(players,hard=false,random=Math.random,team=""){
   }
   for(let attempt=0;attempt<500;attempt++){
     const nations=hard?[]:pick(NATIONALITIES,Math.floor(random()*4));
-    const teams=pick(hard?HARD_TEAMS:TEAMS,hard?3:6-nations.length);
+    const teams=pick(hard?HARD_TEAMS:EASY_TEAMS,hard?3:6-nations.length);
     const rows=teams.slice(0,3);
     const cols=hard?pick(HARD_METRICS,3):shuffled([...teams.slice(3),...nations],random);
     if(hard&&new Set(cols.map(code=>{

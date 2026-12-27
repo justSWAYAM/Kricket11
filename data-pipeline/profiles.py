@@ -27,7 +27,7 @@ def fetch(ids):
     path = CACHE / f"{key}.json"
     if not path.exists():
         url = "https://query.wikidata.org/sparql?" + urlencode({"format": "json", "query": sparql})
-        request = Request(url, headers={"User-Agent": "Cricket11Data/0.1 (local cricket statistics project)"})
+        request = Request(url, headers={"User-Agent": "Kricket11Data/0.1 (local cricket statistics project)"})
         with urlopen(request, timeout=75) as response:
             result = json.load(response)["results"]["bindings"]
         path.write_text(json.dumps({"retrieved": datetime.now(timezone.utc).isoformat(),

@@ -2,15 +2,39 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
 import {OAuth2Client} from "google-auth-library";
 
-test("Google callback checks state, PKCE, nonce and verified email before starting a session",async t=>{
-  process.env.WEB_ORIGIN="http://localhost:3011";
-  process.env.GOOGLE_CLIENT_ID="test-client";
-  process.env.GOOGLE_CLIENT_SECRET="test-secret";
+process.env.WEB_ORIGIN="http://localhost:3011";
+process.env.GOOGLE_CLIENT_ID="test-client";
+process.env.GOOGLE_CLIENT_SECRET="test-secret";
+
+test("account limits reject excess work before the database and keep separate budgets",async t=>{
   const {accounts}=await import("../apps/api/src/accounts.ts");
   const api=Fastify();
   await api.register(cookie);
+  await api.register(rateLimit,{global:false});
+  t.after(()=>api.close());
+  let lookups=0;
+  accounts(api,{account:{findUnique:async()=>{lookups++;return null}}} as unknown as Parameters<typeof accounts>[1]);
+  const post=(path:string,payload:object)=>api.inject({method:"POST",url:"/auth/"+path,payload});
+  for(let i=0;i<5;i++)assert.equal((await post("register",{})).statusCode,400);
+  const limited=await post("register",{});
+  assert.equal(limited.statusCode,429);
+  assert.ok(Number(limited.headers["retry-after"])>0);
+  const login=(username:string)=>post("login",{username,password:"fixture_only"});
+  for(let i=0;i<10;i++)assert.equal((await login("fixture")).statusCode,401);
+  assert.equal((await login(" FIXTURE ")).statusCode,429);
+  assert.equal(lookups,10);
+  assert.equal((await login("different_fixture")).statusCode,401);
+  assert.equal((await post("forgot-password",{})).statusCode,404);
+});
+
+test("Google callback checks state, PKCE, nonce and verified email before starting a session",async t=>{
+  const {accounts}=await import("../apps/api/src/accounts.ts");
+  const api=Fastify();
+  await api.register(cookie);
+  await api.register(rateLimit,{global:false});
   t.after(()=>api.close());
   let sessions=0;
   accounts(api,{

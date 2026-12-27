@@ -34,7 +34,8 @@ async function publish(db:PrismaClient,{pack:{day},career}:Catalog){
   const target=[...players.values()].find(p=>(puzzle.scores as Record<string,number>)[p.id]===100);
   if(!target)throw Error("Mystery target missing from player profiles");
   const scores=new Map([...players].map(([id,p])=>[id,{...p,score:mysteryScore(p,target),clues:mysteryClues(p,target)}]));
-  return {target,scores};
+  // Practice gets public profiles only, never today's target or its scored clues.
+  return {target,scores,practice:JSON.stringify([...players.values()])};
 }
 
 const guess=z.object({
@@ -44,6 +45,15 @@ const guess=z.object({
 export function mysteryRoutes(api:FastifyInstance,db:PrismaClient,identity:ReturnType<typeof accounts>,games:ReturnType<typeof gameCache>){
   let cached:{day:string;scores:ReturnType<typeof publish>}|undefined;
   async function play(req:FastifyRequest,reply:FastifyReply){
+    const catalog=await games();
+    if(catalog.pack.disabled.some(game=>game==="Daily"||game==="Mystery Player"))
+      return reply.code(503).send({error:"Mystery Player is paused."});
+    const day=catalog.pack.day;
+    if(!cached||cached.day!==day){
+      cached={day,scores:publish(db,catalog).catch(err=>{if(cached?.day===day)cached=undefined;throw err})};
+    }
+    const {scores,target,practice}=await cached.scores;
+    if(req.routeOptions.url==="/mystery/practice")return reply.type("application/json").send(practice);
     const user=await identity(req);
     const accountId=user?.id??null;
     let guest=req.cookies.mystery;
@@ -54,14 +64,6 @@ export function mysteryRoutes(api:FastifyInstance,db:PrismaClient,identity:Retur
         secure:process.env.WEB_ORIGIN?.startsWith("https:")});
     }
     const owner=user?"user:"+user.id:"guest:"+guest;
-    const catalog=await games();
-    if(catalog.pack.disabled.some(game=>game==="Daily"||game==="Mystery Player"))
-      return reply.code(503).send({error:"Mystery Player is paused."});
-    const day=catalog.pack.day;
-    if(!cached||cached.day!==day){
-      cached={day,scores:publish(db,catalog).catch(err=>{if(cached?.day===day)cached=undefined;throw err})};
-    }
-    const {scores,target}=await cached.scores;
     const view=(run:MysteryRun|null)=>({
       day,accountId,budget:run?.budget??null,round:run?.round??1,
       answer:run&&(run.guesses.length>=run.budget||run.guesses.includes(target.id))?target:undefined,
@@ -94,5 +96,6 @@ export function mysteryRoutes(api:FastifyInstance,db:PrismaClient,identity:Retur
     return view(run);
   }
   api.get("/mystery",play);
+  api.get("/mystery/practice",play);
   api.post("/mystery",{config:{rateLimit:{max:120,timeWindow:"1 minute"}}},play);
 }

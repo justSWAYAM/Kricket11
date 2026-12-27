@@ -6,6 +6,8 @@ export const thresholds = {
   fours: [50, 100, 150, 200, 300, 400],
   wickets: [25, 50, 75, 100, 125, 150],
   matches: [25, 50, 75, 100, 150, 200],
+  catches: [10, 20, 30, 40, 50, 75],
+  threeWicketGames: [3, 5, 7, 10, 12],
 };
 type Metric = keyof typeof thresholds;
 export type Career = Record<Metric, number> & { id: string };
@@ -66,7 +68,7 @@ export function draw(pool: Question[], target: number, random = Math.random) {
   return deck;
 }
 
-export type Delivery = { player: string; name: string; actual: number; runs: number };
+export type Delivery = { player: string | null; name: string; actual: number | null; runs: number };
 export type Match = { deck: Question[]; target: number; history: Delivery[] };
 export function summary(match: Match) {
   const score = match.history.reduce((sum, b) => sum + b.runs, 0);
@@ -82,9 +84,13 @@ export function summary(match: Match) {
     question: won || !left ? null : { metric: current.metric, threshold: current.threshold },
   };
 }
-export function deliver(match: Match, ball: number, player: Career, name: string) {
+export function deliver(match: Match, ball: number, player: Career | null, name: string) {
   const question = summary(match).question;
   if (!question || ball !== match.history.length + 1) throw Error("Inactive delivery");
+  if (!player) {
+    match.history.push({ player: null, name: "Time’s up", actual: null, runs: 0 });
+    return summary(match);
+  }
   const { metric, threshold, cuts } = match.deck[ball - 1];
   const actual = player[metric];
   match.history.push({ player: player.id, name, actual, runs: reward(actual, threshold, cuts) });

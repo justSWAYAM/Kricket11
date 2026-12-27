@@ -1,4 +1,7 @@
 .workspace .gamePanel:not(:empty),.workspace>section,.workspace>form{background:var(--surface);border-radius:18px}
+.dataNote{display:flex;align-items:flex-start;gap:10px;margin:18px auto 0;padding:12px 14px;border-radius:12px;background:#78e5bb0a;color:#b4c3be;font-size:13px;line-height:1.55}
+.dataNote svg{flex:none;margin-top:2px;color:var(--mint)}
+.dataNote strong{color:var(--mint);margin-right:5px}
 .workspace .picker input:not([type=checkbox]),.workspace .picker .options{background:#101313}
 .workspace .picker .options button.active{background:#78e5bb20}
 .workspace .picker input:focus{box-shadow:0 0 0 3px #78e5bb22}
@@ -66,6 +69,13 @@
 .guessMeter i{display:block;height:5px;background:var(--accent)}
 .mysteryAnswer{text-align:center;border:1px solid #78e5bb55;background:linear-gradient(120deg,#78e5bb1c,#78e5bb08);border-radius:16px;padding:22px 12px;margin:16px 0;font-size:14px}
 .mysteryAnswer h2{margin:6px 0 10px}
+.mysteryActions,.practiceBar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--muted);font-size:14px}
+.mysteryActions{justify-content:center;margin:16px 0}
+.mysteryActions small{width:100%;text-align:center;font-size:13px}
+.practiceBar{justify-content:space-between}
+.workspace .mystery .playMore{background:var(--mint);color:#10251e;border-radius:24px;gap:8px;padding:0 20px;min-height:44px;font-weight:750}
+.workspace .mystery .playMore:hover{background:#a1f7d7}
+.workspace .practiceBar button{background:none;border:0;color:var(--mint);padding-inline:0}
 .guessList{padding:0;margin:0;list-style:none}
 .clueColumns,.clueBlank,.guessList li{display:grid;grid-template-columns:1fr .82fr 1.26fr .92fr;text-align:center;gap:clamp(4px,1vw,9px)}
 .clueColumns{font-size:clamp(11px,2vw,13px);font-weight:650;color:#bdc9c5;margin:24px 0 12px}

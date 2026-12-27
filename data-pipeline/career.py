@@ -17,7 +17,7 @@ def cached(url, params):
     request_url = url + "?" + urlencode(params)
     path = CACHE / (hashlib.sha256(request_url.encode()).hexdigest() + ".json")
     if not path.exists():
-        request = Request(request_url, headers={"User-Agent": "Cricket11Data/0.1 (local cricket statistics project)"})
+        request = Request(request_url, headers={"User-Agent": "Kricket11Data/0.1 (local cricket statistics project)"})
         try:
             with urlopen(request, timeout=60) as response:
                 result = json.load(response)

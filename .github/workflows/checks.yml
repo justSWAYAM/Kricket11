@@ -1,10 +1,23 @@
 name: Checks
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [production]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: cricket
+          POSTGRES_PASSWORD: ci_only
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,7 +28,36 @@ jobs:
         with:
           python-version: '3.13'
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: python tests/deployment.py
       - run: npm run build
+      - name: Restore public data and migrate a disposable database
+        env:
+          DATABASE_URL: postgresql://postgres:ci_only@localhost:5432/cricket?schema=app
+        run: |
+          db=${{ job.services.postgres.id }}
+          docker cp infrastructure/cricket.dump "$db:/seed.dump"
+          docker exec -i -e PGUSER=postgres -e PGDATABASE=cricket -e API_PASSWORD=ci_role "$db" sh -s < infrastructure/seed.sh
+          npm run migrate
       - run: npm test
+        env:
+          GRID_TEST_DATABASE_URL: postgresql://cricket_api:ci_role@localhost:5432/cricket
       - run: pip install -r data-pipeline/requirements.txt
       - run: PYTHONPATH=data-pipeline python tests/test_international.py
+
+  promote:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    concurrency: production-promotion
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fast-forward the release only if this is still main
+        run: |
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$latest" = "$GITHUB_SHA" ]; then
+            git push origin "$GITHUB_SHA:refs/heads/production"
+          fi

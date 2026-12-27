@@ -11,4 +11,11 @@ dist/
 *.tsbuildinfo
 .env
 .env.local
+.env.*
+!.env.example
+client_secret*.json
+*.pem
+*.key
+*.dump
+!infrastructure/cricket.dump
 .github/modernize/.runtime/

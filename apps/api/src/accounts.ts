@@ -7,6 +7,16 @@ import {z} from "zod";
 import {matchDay,TEAMS,NATIONALITIES} from "@cricket/game-engine";
 
 const derive=promisify(scrypt);
+let hashing=0;
+async function passwordKey(password:string,salt:string){
+  if(hashing>=2)return null;
+  hashing++;
+  try{return await derive(password,salt,64) as Buffer}
+  finally{hashing--}
+}
+function busy(reply:FastifyReply){
+  return reply.code(503).header("Retry-After",2).send({error:"Sign-in is busy. Please retry shortly."});
+}
 const random=()=>randomBytes(32).toString("base64url");
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
 const origin=new URL(process.env.WEB_ORIGIN||"http://localhost:3011").origin;
@@ -37,6 +47,8 @@ const historyFields={key:true,day:true,playedAt:true,game:true,score:true,total:
 const limited={config:{rateLimit:{max:20,timeWindow:"1 minute"}}};
 
 export function accounts(api:FastifyInstance,db:PrismaClient){
+  const loginAttempts=api.createRateLimit({max:10,timeWindow:"1 minute",
+    keyGenerator:req=>hash((req.body as {username:string}).username.trim().toLowerCase())});
   api.addHook("onRequest",async(req,reply)=>{
     if(req.method==="POST"&&(
       (cookie.secure||req.headers.origin!==undefined)&&req.headers.origin!==origin||
@@ -45,7 +57,7 @@ export function accounts(api:FastifyInstance,db:PrismaClient){
     if(req.url!=="/games")reply.header("Cache-Control","private, no-store");
   });
   async function identity(req:FastifyRequest){
-    if(!req.cookies.session)return null;
+    if(!req.cookies.session||!/^[A-Za-z0-9_-]{43}$/.test(req.cookies.session))return null;
     const session=await db.session.findUnique({
       where:{digest:hash(req.cookies.session),expires:{gt:new Date()}},
       select:{account:{select:{id:true,username:true,email:true,admin:true,googleId:true,avatar:true,favoriteTeam:true}}}
@@ -61,14 +73,15 @@ export function accounts(api:FastifyInstance,db:PrismaClient){
     await db.session.create({data:{digest:hash(token),accountId,expires:new Date(Date.now()+maxAge*1000)}});
     reply.setCookie("session",token,{...cookie,maxAge});
   }
-  api.post("/auth/register",limited,async(req,reply)=>{
+  api.post("/auth/register",{config:{rateLimit:{max:5,timeWindow:"1 hour"}}},async(req,reply)=>{
     const body=credentials.extend({
       avatar:profile.shape.avatar.default("tiger"),favoriteTeam:profile.shape.favoriteTeam.default(null)
     }).safeParse(req.body);
     if(!body.success)return reply.code(400).send({error:"Use 3–32 letters, numbers or underscores and a 10–128 character password."});
     const {username,password,avatar,favoriteTeam}=body.data;
     const salt=random();
-    const key=await derive(password,salt,64) as Buffer;
+    const key=await passwordKey(password,salt);
+    if(!key)return busy(reply);
     try{
       const user=await db.account.create({data:{username,avatar,favoriteTeam,password:salt+":"+key.toString("hex")}});
       await login(reply,user.id);
@@ -82,9 +95,13 @@ export function accounts(api:FastifyInstance,db:PrismaClient){
   api.post("/auth/login",limited,async(req,reply)=>{
     const body=credentials.safeParse(req.body);
     if(!body.success)return reply.code(401).send({error:"Invalid credentials"});
+    const attempt=await loginAttempts(req);
+    if(!attempt.isAllowed&&attempt.isExceeded)
+      return reply.code(429).header("Retry-After",attempt.ttlInSeconds).send({error:"Too many attempts. Try again shortly."});
     const user=await db.account.findUnique({where:{username:body.data.username}});
     const [salt,expected]=user?.password?.split(":")||[random(),""];
-    const key=await derive(body.data.password,salt,64) as Buffer;
+    const key=await passwordKey(body.data.password,salt);
+    if(!key)return busy(reply);
     if(!user||!expected||!timingSafeEqual(key,Buffer.from(expected,"hex")))
       return reply.code(401).send({error:"Invalid credentials"});
     await login(reply,user.id);
