@@ -55,6 +55,9 @@ jobs:
     concurrency: production-promotion
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Git needs the previous release's ancestry to verify a fast-forward.
+          fetch-depth: 0
       - name: Fast-forward the release only if this is still main
         run: |
           latest=$(git ls-remote origin refs/heads/main | cut -f1)
