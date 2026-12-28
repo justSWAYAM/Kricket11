@@ -430,8 +430,13 @@ header,.workspace,.orbit{overflow-x:clip}
 #gridGame .board .grid th{height:76px}
 #gridGame .surface{scroll-margin-top:52px}
 #gridGame .gridDraw{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;padding:14px 24px;background:#101b17;color:var(--mint);border:2px solid currentColor;border-radius:16px;font-size:clamp(24px,4vw,40px);box-shadow:0 8px 32px #0009}
-#gridGame .series{display:grid;padding-top:8px}
-#gridGame .series strong{color:var(--mint);font-size:22px}
+#gridGame .rematchNotice:empty{display:none}
+#gridGame .series{margin-top:8px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+#gridGame .series dl{display:grid;grid-template-columns:1fr 1fr;margin:6px 0 0;gap:10px}
+#gridGame .series dl div{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#gridGame .series dl div+div{border-left:1px solid var(--line);padding-left:10px}
+#gridGame .series dd{margin:0;font-size:20px;line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums;color:white}
+#gridGame .series dl div:first-child dd{color:var(--mint)}
 #gridGame .playerClocks{display:flex;text-align:center;font-size:12px}
 #gridGame .playerClocks>div{flex:1;color:#b7c3be}
 #gridGame .playerClocks [data-running=true]{color:inherit;font-weight:750}
