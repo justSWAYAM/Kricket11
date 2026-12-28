@@ -349,7 +349,7 @@ async function play(device) {
     if (m.won) await page.getByText("Unlocked", { exact: false }).first().waitFor();
     await page.locator("#games").scrollIntoViewIfNeeded();
     await shot("games");
-    await page.locator("#games .poster").first().click();
+    await page.locator("#games").getByRole("button", { name: "Grid", exact: true }).click();
     await page.locator("#gridGame").waitFor();
   } catch (e) {
     await shot("failed");

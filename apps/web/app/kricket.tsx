@@ -7,7 +7,7 @@ import {MysteryMark} from "./mystery-mark";
 import {Progress,useProgress} from "./progress";
 import {Profile,useAvatar} from "./profile";
 import {Admin,Feedback} from "./admin";
-import {Header,Landing} from "./home";
+import {Header,Landing,useQuickPlay} from "./home";
 import {ChevronLeft,Search as SearchIcon} from "lucide-react";
 import {usePageScroll} from "./scroll";
 import {pages,byPath,byRoute,structuredData} from "./site";
@@ -48,13 +48,14 @@ function Search(){
   </section>;
 }
 
-type Props={initialRoute:string;origin:string;nonce:string};
+type Props={initialRoute:string;origin:string;nonce:string;lastGame?:string};
 export default function Kricket(props:Props){
   return <Progress><App {...props}/></Progress>;
 }
-function App({initialRoute,origin,nonce}:Props){
+function App({initialRoute,origin,nonce,lastGame}:Props){
   const {session:{user},ready}=useProgress();
   const [route,setTab]=useState(initialRoute);
+  const recent=useQuickPlay(route,lastGame);
   const page=byRoute(route);
   const daily=route.startsWith("Daily/");
   const tab=daily?route.slice(6):route;
@@ -100,7 +101,7 @@ function App({initialRoute,origin,nonce}:Props){
   return <>
     <Header go={go} tab={tab} user={user?.name} avatar={ready&&tab==="Home"?avatar:undefined} admin={user?.admin}/>
     <main className={tab==="Home"?"landing":"workspace shell"} data-page={tab}>
-      {tab==="Home"?<Landing go={go} scroll={scroll}/>:<>
+      {tab==="Home"?<Landing go={go} scroll={scroll} recent={recent}/>:<>
         <div className="pageTitle">
           <h1>{tab==="Mystery Player"?<><MysteryMark/>Mystery <em>Player</em></>:tab==="Grid"?"Cricket Grid":tab==="Daily"?"Daily challenge":tab}</h1>
           <button className="back" onClick={()=>go(daily?"Daily":"Home")}><ChevronLeft size={16}/>{daily?"Daily":"Home"}</button>

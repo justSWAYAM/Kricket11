@@ -1,6 +1,6 @@
 "use client";
-import {useEffect,useRef,useState,useSyncExternalStore} from "react";
-import {ArrowDown,ArrowRight,ArrowUpRight,CalendarDays,ChartNoAxesColumn,ChevronDown,ChevronsLeftRight,CircleUserRound,Menu,Trophy,X} from "lucide-react";
+import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from "react";
+import {ArrowDown,ArrowRight,ArrowUpRight,CalendarDays,ChartNoAxesColumn,ChevronDown,ChevronsLeftRight,CircleUserRound,Menu,RotateCcw,Trophy,X} from "lucide-react";
 import type {ScrollDriver} from "./scroll";
 import {Pavilion} from "./pavilion";
 import {MysteryMark} from "./mystery-mark";
@@ -18,13 +18,65 @@ function watchPhone(update:()=>void){
 function usePhone(){
   return useSyncExternalStore(watchPhone,()=>matchMedia(phoneQuery).matches,()=>false);
 }
-const games=[
+const chase={title:"Chase Master",tab:"Chase Master",caption:"Pick IPL players to chase a target in 15 balls.",art:"chase"} as const;
+const otherGames=[
   {title:"Cricket Grid",tab:"Grid",caption:"Match each player to a row and a column.",art:"grid"},
   {title:"Top 10",tab:"Top 10",caption:"Name the ten leaders for an IPL stat.",art:"ten"},
   {title:"Higher or Lower",tab:"Higher or Lower",caption:"Compare two players. Who has the higher stat?",art:"compare"},
   {title:"Mystery Player",tab:"Daily/Mystery Player",caption:"Use clues from each guess to find today’s player.",art:"mystery"},
-  {title:"Chase Master",tab:"Chase Master",caption:"Pick IPL players to chase a target in 15 balls.",art:"chase"}
 ] as const;
+const games=[...otherGames,chase] as const;
+
+const choices=[chase,{title:"Daily challenge",tab:"Daily",art:"daily"},...otherGames] as const;
+
+// The server reads this short-lived marker so returning visitors never mount
+// the tunnel first. Only remember a game key, including for signed-out players.
+export function useQuickPlay(route:string,initial?:string){
+  const [recent,setRecent]=useState(initial==="home"||choices.some(g=>g.art===initial)?initial:undefined);
+  // History stores this per entry. Never restore the old stadium shelf offset
+  // on the shorter Quick Play layout when navigating back from a game.
+  useLayoutEffect(()=>{
+    history.scrollRestoration=route==="Home"?"manual":"auto";
+  },[route]);
+  useEffect(()=>{
+    // Let first-time visitors who followed a game link see the stadium on their first Home visit.
+    if(!recent&&(route!=="Home"||location.hash||new URLSearchParams(location.search).has("login")))return;
+    const next=choices.find(g=>g.tab===route)?.art??(route.startsWith("Daily/")?"daily":recent??"home");
+    setRecent(next);
+    document.cookie=`quickPlay=${next}; Path=/; Max-Age=172800; SameSite=Lax${location.protocol==="https:"?"; Secure":""}`;
+  },[route,recent]);
+  return recent;
+}
+
+function QuickPlay({go,recent,replay}:{go:Go;recent:string;replay:()=>void}){
+  useLayoutEffect(()=>{window.scrollTo(0,0)},[]);
+  return <section className="quickPlay" id="games">
+    <div className="quickInner">
+      <div className="quickHeading">
+        <h1><span className="quickBrand">Kricket<em>11</em></span><span className="quickTitle">Quick <em>Play</em></span></h1>
+        <button onClick={replay}><RotateCcw size={15}/>Replay entrance</button>
+      </div>
+      <div className="quickGames">
+        {choices.map(g=><button key={g.tab} className={`${g.art}Art`} onClick={()=>go(g.tab)}
+          aria-label={g.art==="grid"?"Grid":g.title} aria-description={recent===g.art?"Last played":undefined}
+          data-recent={recent===g.art}>
+          {recent===g.art&&<small>Last played</small>}
+          {g.art==="chase"?<>
+            <img src="/chase-play.webp" alt="" fetchPriority="high"/>
+            <span>{g.title}</span>
+            <b>Play now <ArrowRight size={16}/></b>
+          </>:<>
+            {g.art==="mystery"?<MysteryMark/>:<Thumbnail art={g.art}/>}
+            <span>{g.title}</span>
+          </>}
+        </button>)}
+      </div>
+      <button className="quickPavilion" onClick={()=>document.getElementById("pavilion")?.scrollIntoView()}>
+        The Pavilion <ArrowDown size={16}/>
+      </button>
+    </div>
+  </section>;
+}
 
 // At phone size the full scorecard previews are too small to read.
 function Thumbnail({art}:{art:typeof games[number]["art"]|"daily"}){
@@ -324,9 +376,18 @@ function Stadium({scroll,phase,onPhase}:{scroll:ScrollDriver;phase:GroundPhase;o
     <div className="veil" aria-hidden="true"/>
   </>;
 }
-export function Landing({go,scroll}:{go:Go;scroll:ScrollDriver}){
+export function Landing({go,scroll,recent}:{go:Go;scroll:ScrollDriver;recent?:string}){
+  // Freeze the choice for this visit: writing the marker must not interrupt the entrance.
+  const [quick,setQuick]=useState(recent);
   const [phase,setPhase]=useState<GroundPhase>("loading");
   const phone=usePhone();
+  if(quick)return <>
+    <QuickPlay go={go} recent={quick} replay={()=>{
+      scroll.engine?.scrollTo(0,{immediate:true});
+      setQuick(undefined);
+    }}/>
+    <Pavilion go={go}/>
+  </>;
   function explore(){
     if(scroll.engine)scroll.engine.scrollTo("#games",{offset:-28});
     else document.getElementById("games")?.scrollIntoView();
