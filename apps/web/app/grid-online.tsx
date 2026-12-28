@@ -9,6 +9,8 @@ type Room={
   id:string;seconds:number;board:Board;revision:number;mark:"X"|"O";
   deadline:number;stamp:number;moves:({id:string;mark:string}|null)[];
   result:string|null;reason:string|null;
+  round_no:number;turn:"X"|"O";x_ms:number;o_ms:number;x_wins:number;o_wins:number;
+  rematch:"X"|"O"|null;closed:boolean;
 };
 export type Live={room:Room;ready:boolean;move:(cell:number,player:string)=>void};
 const storage="grid:seat";
@@ -104,14 +106,27 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
   },[room,before,error,id,password]);
   const notice=<span role="status">{!connected?"Connecting…":error}</span>;
   if(room){
+    const finished=!!room.result;
+    const requested=room.rematch===room.mark;
+    const champion=room.x_wins===2?"X":room.o_wins===2?"O":null;
     const leave=<div className="resets">
-      <button disabled={!ready} onClick={()=>send({type:"leave"})}>
+      {!!room.deadline&&!room.closed&&<button disabled={!ready||!finished||requested}
+        title={!finished?"Available when the game ends":undefined}
+        onClick={()=>send({type:"rematch",round:room.round_no})}>
+        {requested?"Requested":room.rematch?"Accept rematch":"Rematch"}
+      </button>}
+      <button disabled={!ready} onClick={()=>send(room.deadline&&!finished?{type:"forfeit",round:room.round_no}:{type:"leave"})}>
         {room.result?"Back to rooms":room.deadline?"Forfeit game":"Cancel room"}
       </button>
       {!connected&&<button onClick={back}>Back to Grid</button>}
     </div>;
     const details=<div className="roomDetails"><b>Room {room.id}</b>
-      <span>You’re {room.mark} · {room.seconds}s for the board</span>{notice}</div>;
+      <span>You’re {room.mark} · {room.seconds}s each</span>
+      {!!room.deadline&&<div className="series" aria-live="polite">
+        <strong>X {room.x_wins} – {room.o_wins} O</strong>
+        <span>{champion?(champion===room.mark?"You win the series!":"Opponent wins the series"):"First to 2 wins"}</span>
+        {room.closed?"Opponent left":requested?"Waiting for opponent…":room.rematch?"Rematch requested":champion?"Rematch starts a new series.":null}
+      </div>}{notice}</div>;
     if(!room.deadline)return <section className="roomLobby waitingRoom">
       <Matchup/>
       <h2>Waiting for a player</h2>
@@ -138,7 +153,7 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
     <div className="lobbyBanner">
       <div><button onClick={back}><ArrowLeft size={15}/>Back to Grid</button>
         <h2>Online rooms</h2>
-        <p>Take turns as X and O. Get three in a row to win.<br/>One shared clock. Run out of time on your turn and you lose.</p>
+        <p>Three in a row wins the game. First to two wins the series.<br/>Only your clock runs on your turn. Run out of time and you lose the game.</p>
       </div><Matchup/>
     </div>
     <div className="lobbyColumns">
@@ -151,7 +166,7 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
       token.current=crypto.randomUUID();
       send({type:"create",token:token.current,seconds:Number(seconds),password});
     }}>
-      {creating?<><label>Board timer (30–240s)<input required type="number" min="30" max="240" value={seconds} onChange={e=>setSeconds(e.target.value)}/></label>
+      {creating?<><label>Board timer per player (30–240s)<input required type="number" min="30" max="240" value={seconds} onChange={e=>setSeconds(e.target.value)}/></label>
         <div className="timeOptions">{["60","90","150","240"].map(s=><button type="button" key={s} aria-pressed={seconds===s} onClick={()=>setSeconds(s)}>{s}s</button>)}</div></>:
         <label>Room ID<input required pattern="[A-F0-9]{10}" title="10 characters, A–F or 0–9" placeholder="Enter 10-character ID" autoComplete="off" maxLength={10} value={id} onChange={e=>setId(e.target.value.trim().toUpperCase())}/></label>}
       <label>Password (optional)<input ref={secretInput} type="password" placeholder={creating?"Leave blank for an open room":"For locked rooms only"} autoComplete="off" maxLength={64} value={password} onChange={e=>setPassword(e.target.value)}/></label>

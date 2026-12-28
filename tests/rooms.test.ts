@@ -74,8 +74,58 @@ test("Grid rooms across independent WebSocket gateways",{skip:!url,timeout:12000
   assert.equal((await resume.receive({type:"resume",id,token:host.token})).revision,2);
   const timeout=Promise.all([resume.receive(),guest.receive()]);
   await db.query("UPDATE app.grid_rooms SET deadline=now() WHERE id=$1",[id]);
-  for(const outcome of await timeout)assert.equal(outcome.result,"X");
+  for(const outcome of await timeout){
+    assert.equal(outcome.result,"X");
+    assert.equal(outcome.x_wins,1);
+    assert.equal(outcome.o_ms,0);
+  }
   assert.equal((await guest.receive({...move,revision:2,cell:1,player:"1"})).type,"error");
+
+  async function both(actor:typeof guest,msg:object){
+    const remote=(actor===guest?resume:guest).receive();
+    const ack=await actor.receive(msg);
+    assert.equal(ack.type,"room",ack.error);
+    assert.deepEqual({...await remote,stamp:0,mark:""}, {...ack,stamp:0,mark:""});
+    return ack;
+  }
+  async function rematch(round:number){
+    const request={type:"rematch",round};
+    assert.equal((await both(resume,request)).rematch,"X");
+    assert.equal((await resume.receive(request)).type,"error");
+    const next=await both(guest,request);
+    assert.equal(next.round_no,round+1);
+    assert.deepEqual(next.moves,Array(9).fill(null));
+    assert.equal(next.turn,round%2?"O":"X");
+    assert.deepEqual([next.x_ms,next.o_ms],[150000,150000]);
+    assert.equal((await guest.receive({type:"forfeit",round})).type,"error");
+    return next;
+  }
+  let state=await rematch(1);
+  assert.equal((await guest.receive({...move,revision:state.revision})).type,"error");
+  // Simulate different amounts of thinking time without a long real-time wait.
+  for(const [i,cell] of [0,1,2,4,3,5,7,6,8].entries()){
+    if(i<2)await db.query("UPDATE app.grid_rooms SET deadline=now()+$2*interval '1 second' WHERE id=$1",[id,i?80:120]);
+    state=await both(i%2?resume:guest,{...move,revision:state.revision,cell,player:String(cell)});
+    if(!i){
+      assert.ok(state.o_ms>118000&&state.o_ms<=120000);
+      assert.equal(state.x_ms,150000);
+      assert.ok(state.deadline-state.stamp>149000);
+    }
+    if(i===1){
+      assert.ok(state.x_ms>78000&&state.x_ms<=80000);
+      assert.ok(Math.abs(state.deadline-state.stamp-state.o_ms)<100);
+    }
+  }
+  assert.equal(state.result,"Draw");
+  assert.deepEqual([state.x_wins,state.o_wins],[1,0]);
+  await rematch(2);
+  state=await both(resume,{type:"forfeit",round:3});
+  assert.deepEqual([state.x_wins,state.o_wins],[1,1]);
+  await rematch(3);
+  state=await both(guest,{type:"forfeit",round:4});
+  assert.deepEqual([state.x_wins,state.o_wins],[2,1]);
+  state=await rematch(4);
+  assert.deepEqual([state.x_wins,state.o_wins],[0,0]);
 
   // Simulate a commit followed by a gateway crash before notification.
   const orphan=await connect(0);
@@ -113,6 +163,7 @@ test("Grid rooms across independent WebSocket gateways",{skip:!url,timeout:12000
         assert.equal(remote.revision,ack.revision);
         assert.deepEqual(remote.moves,ack.moves);
         assert.equal(remote.result,turn===4?"X":null);
+        assert.equal(remote.x_wins,turn===4?1:0);
         latencies.push(performance.now()-start);
       }));
     }

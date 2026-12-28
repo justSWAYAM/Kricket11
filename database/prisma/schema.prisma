@@ -45,6 +45,14 @@ model GridRoom {
   cells Json
   moves Json @default("[null,null,null,null,null,null,null,null,null]")
   revision Int @default(0)
+  round_no Int @default(1)
+  turn String @default("X")
+  x_ms Int?
+  o_ms Int?
+  x_wins Int @default(0)
+  o_wins Int @default(0)
+  closed Boolean @default(false)
+  rematch String?
   deadline DateTime? @db.Timestamptz(6)
   result String?
   reason String?

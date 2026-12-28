@@ -39,7 +39,7 @@ export function Grid({pack,index,daily}:Props){
   function mode(next:boolean){if(multi!==next){setMulti(next);reset()}}
   if(online)return <Online back={()=>{setOnline(false);reset()}} play={(live,settings,resets)=>{
     const {room}=live;
-    return <Play key={room.id} {...{live,pack,index,settings,resets}} board={room.board} multi timed
+    return <Play key={`${room.id}:${room.round_no}`} {...{live,pack,index,settings,resets}} board={room.board} multi timed
       seconds={room.seconds} names={room.mark==="X"?["You","Opponent"]:["Opponent","You"]} invalid={false} onStart={()=>{}}/>;
   }}/>;
   const settings=<>
@@ -89,16 +89,18 @@ function Play({board,pack,index,multi,seconds,names,timed,invalid,onStart,settin
   const moves=live?.room.moves??localMoves;
   const [history,setHistory]=useState<number[]>([]);
   const [localTurn,setTurn]=useState(0);
-  const turn=live?(live.room.revision+1)%2:localTurn;
+  const turn=live?Number(live.room.turn==="O"):localTurn;
   const [selected,setSelected]=useState("");
   const [target,setTarget]=useState<number|null>(null);
   const [message,setMessage]=useState("");
   const [localStart,setStart]=useState(0);
-  const start=live?live.room.deadline-seconds*1000:localStart;
+  const banks=live?[live.room.x_ms,live.room.o_ms]:[];
+  const start=live?live.room.deadline-banks[turn]:localStart;
   const [now,setNow]=useState(()=>live?Date.now():0);
-  const remaining=Math.max(0,seconds-Math.floor(Math.max(0,now-start)/1000));
+  const remaining=live?Math.max(0,Math.ceil(Math.min(banks[turn],live.room.deadline-now)/1000)):
+    Math.max(0,seconds-Math.floor(Math.max(0,now-start)/1000));
   const waiting=(multi||timed)&&!start;
-  const countdown=now<start;
+  const countdown=live?now<start&&!moves.some(Boolean)&&!live.room.result:now<start;
   const timedOut=!!start&&timed&&remaining<=0;
   const result=live?live.room.result:multi?winner(moves.map(m=>m?.mark||"")):moves.every(Boolean)?"Finished":timedOut?"Time up":null;
   const active=!waiting&&!countdown&&!result&&(!live||live.ready&&!timedOut&&live.room.mark===(turn?"O":"X"));
@@ -132,13 +134,14 @@ function Play({board,pack,index,multi,seconds,names,timed,invalid,onStart,settin
         setSelected("");setTarget(null);setMessage("Time up. Turn passed.");
       }
     }
-    const next=start+(Math.floor((now-start)/1000)+1)*1000;
+    const anchor=live?live.room.deadline:start;
+    const next=anchor+(Math.floor((now-anchor)/1000)+1)*1000;
     const timer=setTimeout(tick,Math.max(1,next-Date.now()));
     document.addEventListener("visibilitychange",tick);
     return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",tick)};
   },[start,now,turn,multi,seconds,result,countdown,!!live]);
   function place(i:number,id:string,hint=false){
-    if(!active||!available(id).includes(i)||(seconds&&Date.now()>=start+seconds*1000))return;
+    if(!active||!available(id).includes(i)||(seconds&&Date.now()>=(live?.room.deadline??start+seconds*1000)))return;
     if(live){live.move(i,id);setSelected("");setTarget(null);setMessage("");return}
     const mark=hint?"Hint":multi?(turn?"O":"X"):"✓";
     setMoves(moves.map((m,j)=>j===i?{id,mark}:m));
@@ -166,7 +169,7 @@ function Play({board,pack,index,multi,seconds,names,timed,invalid,onStart,settin
     else setMessage("No unused answer here. Undo a move.");
   }
   const player=(i:number)=>names[i].trim()||`Player ${i+1}`;
-  const clock=invalid?"--:--":[Math.floor(remaining/60),remaining%60].map(n=>String(n).padStart(2,"0")).join(":");
+  const clock=(value:number)=>invalid?"--:--":[Math.floor(value/60),value%60].map(n=>String(n).padStart(2,"0")).join(":");
   const status=live&&result&&result!=="Draw"?`${live.room.reason?live.room.reason+" · ":""}${result===live.room.mark?"You win!":"Opponent wins"}`:
     result==="X"||result==="O"?`${player(result==="X"?0:1)} wins!`:
     result||(multi?`Turn: ${turn?"O":"X"} · ${player(turn)}`:"Classic");
@@ -175,8 +178,16 @@ function Play({board,pack,index,multi,seconds,names,timed,invalid,onStart,settin
       {settings}
       {(timed||countdown)&&<div className="clockPanel">
         {countdown?<div className="countIn" role="status"><span>Starting in</span><b key={now}>{Math.ceil((start-now)/1000)}</b></div>:
-          <div role="timer" className={remaining<=5&&!waiting?"urgent":""}>{clock}</div>}
-        {timed&&!invalid&&<i style={{transform:`scaleX(${remaining/seconds})`}}/>}
+          live?<div className="playerClocks">{banks.map((ms,i)=>{
+            const running=!result&&turn===i;
+            return <div key={i} data-running={running}>
+              <span>{i?"O":"X"} · {player(i)}</span>
+              <b role="timer" aria-label={player(i)} className={running&&remaining<=5?"urgent":""}>
+                {clock(running?remaining:Math.ceil(ms/1000))}
+              </b>
+            </div>;
+          })}</div>:<div role="timer" className={remaining<=5&&!waiting?"urgent":""}>{clock(remaining)}</div>}
+        {timed&&!invalid&&!(live&&result)&&<i style={{transform:`scaleX(${remaining/seconds})`}}/>}
       </div>}
       {waiting&&<form id="startGrid" className="launchRound" onSubmit={e=>{
         e.preventDefault();if(invalid)return;
@@ -209,6 +220,7 @@ function Play({board,pack,index,multi,seconds,names,timed,invalid,onStart,settin
               }}
               aria-label={`${code} × ${col}`}>{choices.includes(i)?"Place":<PlayerSlot/>}</button>}</td>;
         })}</tr>)}</tbody></table>
+    {result==="Draw"&&<strong className="gridDraw" role="status">Match drawn</strong>}
     {result==="Finished"&&moves.every(m=>m?.mark==="✓")&&<Victory score={9}/>}
     </div>
     {!result&&<div className="answer" ref={answer} onKeyDown={e=>{

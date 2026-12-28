@@ -29,6 +29,9 @@ with sync_playwright() as pw:
     guest.get_by_role("button", name="Join", exact=True).first.click()
     expect(host.get_by_role("combobox")).to_be_enabled(timeout=8000)
     expect(guest.get_by_role("combobox")).to_be_disabled()
+    expect(guest.get_by_role("timer", name="You")).to_have_text("01:45")
+    expect(host.get_by_role("timer", name="You")).to_have_text("01:43")
+    expect(guest.get_by_role("timer", name="You")).to_have_text("01:45")
     cell = host.locator(".grid td button").first
     tags = cell.get_attribute("aria-label").split(" × ")
     players = host.request.get(url + "/api/games").json()["players"]
@@ -62,6 +65,46 @@ with sync_playwright() as pw:
         expect(guest.locator(".grid td").first).to_contain_text(player["name"])
         guest.get_by_role("button", name="Forfeit game").click()
     expect(host.locator(".scorebar")).to_contain_text("You win!")
+    expect(guest.locator(".series")).to_contain_text("X 1 – 0 O")
+    host.get_by_role("button", name="Rematch").click()
+    guest.get_by_role("button", name="Accept rematch").click()
+    expect(guest.get_by_role("combobox")).to_be_enabled(timeout=8000)
+    expect(host.get_by_role("timer", name="You")).to_have_text("01:45")
+    expect(guest.locator(".grid td button")).to_have_count(9)
+    # Reserve distinct players for a full board, including scarce intersections.
+    tags = guest.locator(".grid td button").evaluate_all(
+        "buttons => buttons.map(b => b.getAttribute('aria-label').split(' × '))")
+    options = [[p["name"] for p in players if set(pair).issubset(p["tags"])] for pair in tags]
+    picks = {}
+    def solve():
+        if len(picks) == 9:
+            return True
+        cell = min(set(range(9)) - picks.keys(), key=lambda i: len(options[i]))
+        for name in options[cell]:
+            if name not in picks.values():
+                picks[cell] = name
+                if solve():
+                    return True
+                del picks[cell]
+        return False
+    assert solve()
+    for i, cell in enumerate([0, 1, 2, 4, 3, 5, 7, 6, 8]):
+        page = host if i % 2 else guest
+        page.locator(".grid td").nth(cell).get_by_role("button").click()
+        page.get_by_role("combobox").fill(picks[cell])
+        page.get_by_role("combobox").press("Enter")
+    for page in (host, guest):
+        expect(page.locator(".surface .gridDraw")).to_have_text("Match drawn")
+        expect(page.locator(".series")).to_contain_text("X 1 – 0 O")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    guest.get_by_role("button", name="Rematch").click()
+    host.get_by_role("button", name="Accept rematch").click()
+    expect(host.get_by_role("combobox")).to_be_enabled(timeout=8000)
+    guest.get_by_role("button", name="Forfeit game").click()
+    expect(host.locator(".series")).to_contain_text("You win the series!")
+    guest.reload()
+    expect(guest.locator(".series")).to_contain_text("Opponent wins the series")
     host.get_by_role("button", name="Back to rooms").click()
+    expect(guest.locator(".series")).to_contain_text("Opponent left")
     expect(host.locator(".roomLobby")).to_be_visible()
     browser.close()

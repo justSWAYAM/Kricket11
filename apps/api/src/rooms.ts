@@ -17,13 +17,26 @@ const command=z.discriminatedUnion("type",[
   z.object({type:z.literal("create"),token,password,seconds:z.int().min(30).max(240)}),
   z.object({type:z.literal("join"),token,password,id:code}),
   z.object({type:z.literal("resume"),token,id:code}),
-  z.object({type:z.literal("move"),revision:z.int().min(1).max(9),cell:z.int().min(0).max(8),player:z.string().min(1).max(100)}),
+  z.object({type:z.literal("move"),revision:z.int().positive(),cell:z.int().min(0).max(8),player:z.string().min(1).max(100)}),
+  z.object({type:z.literal("forfeit"),round:z.int().positive()}),
+  z.object({type:z.literal("rematch"),round:z.int().positive()}),
   z.object({type:z.literal("leave")})
 ]);
-type Seat={id:string;mark:"X"|"O";revision:number;done:boolean};
+type Seat={id:string;mark:"X"|"O";revision:number;done:boolean;round:number};
 type Peer={ws:WebSocket;seat?:Seat;alive:boolean;controls:number};
-type Snapshot={id:string;revision:number;result:string|null;deadline:Date|null;stamp:Date};
-const fields="id,board,moves,seconds,revision,deadline,result,reason,clock_timestamp() as stamp";
+type Snapshot={id:string;revision:number;round_no:number;result:string|null;deadline:Date|null;stamp:Date};
+const fields=`id,board,moves,seconds,revision,deadline,result,reason,round_no,turn,
+  x_ms,o_ms,x_wins,o_wins,rematch,closed,clock_timestamp() as stamp`;
+// Use the same database instant for debiting one bank and starting the other.
+const leftMs="greatest(0,ceil(extract(epoch FROM deadline-statement_timestamp())*1000)::int)";
+const freeze=`x_ms=CASE WHEN turn='X' THEN least(seconds*1000,${leftMs}) ELSE x_ms END,
+  o_ms=CASE WHEN turn='O' THEN least(seconds*1000,${leftMs}) ELSE o_ms END`;
+const freshClock=`x_ms=seconds*1000,o_ms=seconds*1000,
+  deadline=clock_timestamp()+(seconds+3)*interval '1 second',expires=now()+interval '10 minutes'`;
+function score(outcome:string){
+  return `result=${outcome},x_wins=x_wins+CASE WHEN (${outcome})='X' THEN 1 ELSE 0 END,
+    o_wins=o_wins+CASE WHEN (${outcome})='O' THEN 1 ELSE 0 END`;
+}
 const derive=promisify(scrypt);
 function send({ws}:Peer,data:unknown){
   if(ws.bufferedAmount>65536)return ws.terminate();
@@ -33,6 +46,7 @@ function publish(peer:Peer,row:Snapshot){
   const seat=peer.seat;
   if(!seat||seat.id!==row.id||seat.revision>=row.revision)return;
   seat.revision=row.revision;
+  seat.round=row.round_no;
   seat.done=!!row.result;
   send(peer,{type:"room",...row,mark:seat.mark,stamp:row.stamp.getTime(),deadline:row.deadline?.getTime()??0});
 }
@@ -87,28 +101,65 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
   }
   async function handle(peer:Peer,msg:z.infer<typeof command>){
     const seat=peer.seat;
-    if(msg.type==="leave"){
-      if(seat&&!seat.done){
+    if(msg.type==="leave"||msg.type==="forfeit"){
+      const leaving=msg.type==="leave";
+      if(!leaving&&(!seat||seat.done||seat.round!==msg.round))return "Board changed.";
+      if(seat){
         // Cancellation races atomically with joining; once paired, leaving forfeits.
-        const cancelled=await db.query("DELETE FROM app.grid_rooms WHERE id=$1 AND guest IS NULL",[seat.id]);
-        if(!cancelled.rowCount)await db.query(`UPDATE app.grid_rooms SET result=$2,reason='Forfeit',revision=revision+1
-          WHERE id=$1 AND result IS NULL AND deadline>clock_timestamp()`,[seat.id,seat.mark==="X"?"O":"X"]);
+        const round=seat.round;
+        if(leaving&&seat.revision===0)await db.query("DELETE FROM app.grid_rooms WHERE id=$1 AND guest IS NULL",[seat.id]);
+        const {rows:[row]}=await db.query(`UPDATE app.grid_rooms SET ${score("$2::text")},${freeze},
+          reason='Forfeit',revision=revision+1,closed=$4
+          WHERE id=$1 AND round_no=$3 AND result IS NULL AND deadline>clock_timestamp() RETURNING ${fields}`,
+          [seat.id,seat.mark==="X"?"O":"X",round,leaving]);
+        if(!leaving){
+          if(!row)return "Board changed.";
+          publish(peer,row);
+          signals.notify(seat.id);
+          return;
+        }
+        if(!row)await db.query(`UPDATE app.grid_rooms SET closed=true,revision=revision+1
+          WHERE id=$1 AND round_no=$2 AND result IS NOT NULL AND NOT closed`,[seat.id,round]);
       }
       if(seat){signals.notify(seat.id);firstPage=undefined}
       detach(peer);
       send(peer,{type:"left"});
       return;
     }
+    if(msg.type==="rematch"){
+      if(!seat?.done||seat.round!==msg.round)return "Finish the current game first.";
+      const game=await pack();
+      if(game.disabled.includes("Grid")||game.disabled.includes("Online Grid"))return "Online Grid is paused.";
+      const eligible=`id=$1 AND round_no=$3 AND result IS NOT NULL AND NOT closed AND expires>now()`;
+      let {rows:[row]}=await db.query(`UPDATE app.grid_rooms SET rematch=$2,revision=revision+1
+        WHERE ${eligible} AND rematch IS NULL RETURNING ${fields}`,[seat.id,seat.mark,msg.round]);
+      if(!row){
+        const board=makeGrid(game.players);
+        ({rows:[row]}=await db.query(`UPDATE app.grid_rooms SET board=$4,cells=$5,moves=DEFAULT,
+          revision=revision+1,round_no=round_no+1,turn=CASE WHEN round_no%2=1 THEN 'O' ELSE 'X' END,
+          x_wins=CASE WHEN greatest(x_wins,o_wins)=2 THEN 0 ELSE x_wins END,
+          o_wins=CASE WHEN greatest(x_wins,o_wins)=2 THEN 0 ELSE o_wins END,
+          result=NULL,reason=NULL,rematch=NULL,${freshClock}
+          WHERE ${eligible} AND rematch<>$2 RETURNING ${fields}`,
+          [seat.id,seat.mark,msg.round,board,JSON.stringify(cellsFor(board,game.players))]));
+      }
+      if(!row)return "Rematch unavailable.";
+      publish(peer,row);
+      signals.notify(row.id);
+      return;
+    }
     if(msg.type==="move"){
-      if(!seat||seat.done||msg.revision!==seat.revision||(msg.revision%2?"X":"O")!==seat.mark)return "Not your turn.";
+      if(!seat||seat.done||msg.revision!==seat.revision)return "Not your turn.";
       const {rows:[state]}=await db.query(`SELECT moves FROM app.grid_rooms WHERE id=$1 AND revision=$2
         AND result IS NULL AND cells->$3::int ? $4 AND deadline>clock_timestamp()
-        AND deadline-seconds*interval '1 second'<=clock_timestamp()`,[seat.id,msg.revision,msg.cell,msg.player]);
+        AND turn=$5 AND deadline-seconds*interval '1 second'<=clock_timestamp()`,[seat.id,msg.revision,msg.cell,msg.player,seat.mark]);
       const moves:({mark:string;id:string}|null)[]|undefined=state?.moves;
       if(!moves||moves[msg.cell]||moves.some(m=>m?.id===msg.player))return "Move unavailable.";
       moves[msg.cell]={mark:seat.mark,id:msg.player};
       const result=winner(moves.map(m=>m?.mark||""));
-      const {rows:[row]}=await db.query(`UPDATE app.grid_rooms SET moves=$3,result=$4,revision=revision+1
+      const {rows:[row]}=await db.query(`UPDATE app.grid_rooms SET moves=$3,${score("$4::text")},revision=revision+1,
+        ${freeze},turn=CASE WHEN turn='X' THEN 'O' ELSE 'X' END,
+        deadline=statement_timestamp()+(CASE WHEN turn='X' THEN o_ms ELSE x_ms END)*interval '1 millisecond'
         WHERE id=$1 AND revision=$2 AND result IS NULL AND deadline>clock_timestamp() RETURNING ${fields}`,
         [seat.id,msg.revision,JSON.stringify(moves),result]);
       if(!row)return "Board changed.";
@@ -155,14 +206,14 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
       }
       mark="O";
       ({rows:[row]}=await db.query(`UPDATE app.grid_rooms SET guest=$2,revision=1,password=NULL,
-        deadline=clock_timestamp()+(seconds+3)*interval '1 second',expires=now()+interval '10 minutes'
+        ${freshClock}
         WHERE id=$1 AND guest IS NULL AND expires>now() AND host<>$2 RETURNING ${fields}`,[msg.id,key]));
       if(!row)return "Room already taken.";
     }
     if(msg.type!=="resume")firstPage=undefined;
     if(msg.type==="join")signals.notify(row.id);
     if(!peers.has(peer))return;
-    peer.seat={id:row.id,mark,revision:-1,done:false};
+    peer.seat={id:row.id,mark,revision:-1,done:false,round:row.round_no};
     const group=active.get(row.id)??new Set<Peer>();
     group.add(peer);
     active.set(row.id,group);
@@ -240,7 +291,7 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
       const {rows}=await db.query(`WITH due AS (
         SELECT seq FROM app.grid_rooms WHERE guest IS NOT NULL AND result IS NULL AND deadline<=now()
         ORDER BY deadline LIMIT 500 FOR UPDATE SKIP LOCKED
-      ) UPDATE app.grid_rooms r SET result=CASE WHEN revision%2=1 THEN 'O' ELSE 'X' END,
+      ) UPDATE app.grid_rooms r SET ${score("CASE WHEN turn='X' THEN 'O' ELSE 'X' END")},${freeze},
         reason='Time up',revision=revision+1 FROM due WHERE r.seq=due.seq RETURNING r.id`);
       counts.timeouts+=rows.length;
       for(const row of rows)signals.notify(row.id);
@@ -261,10 +312,10 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
       const ids=[...dirty];
       dirty.clear();
       for(let i=0;i<ids.length;i+=500){
-        const batch=ids.slice(i,i+500).filter(id=>[...active.get(id)??[]].some(p=>!p.seat?.done));
+        const batch=ids.slice(i,i+500).filter(id=>active.has(id));
         if(!batch.length)continue;
         const revisions=batch.map(id=>Math.min(...[...active.get(id)!].map(p=>p.seat!.revision)));
-        const {rows}=await db.query(`SELECT r.id,board,moves,seconds,revision,deadline,result,reason,clock_timestamp() AS stamp,
+        const {rows}=await db.query(`SELECT ${fields},
           watch.room FROM unnest($1::text[],$2::int[]) watch(room,rev)
           LEFT JOIN app.grid_rooms r ON r.id=watch.room AND expires>now()
           WHERE revision IS DISTINCT FROM watch.rev`,[batch,revisions]);
@@ -295,7 +346,7 @@ export async function gridRooms(api:FastifyInstance,connectionString:string,pack
     await db.end();
   });
   return async()=>{
-    await db.query("SELECT id FROM app.grid_rooms LIMIT 0");
+    await db.query(`SELECT ${fields} FROM app.grid_rooms LIMIT 0`);
     return {status:"ok",listener:signals.online()};
   };
 }

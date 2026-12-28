@@ -8,7 +8,7 @@ const {DATABASE_URL,API_ORIGIN}=process.env;
 if(!DATABASE_URL||!API_ORIGIN)throw Error("DATABASE_URL and API_ORIGIN are required");
 const games=new URL("/games",API_ORIGIN);
 
-// Only room creation needs the current catalog. Revalidate once per second
+// Admission and rematches need the current catalog. Revalidate once per second
 // per gateway, sharing concurrent reads and honoring API admin changes.
 let catalog:Pack|undefined,etag="",validUntil=0,pending:Promise<Pack>|undefined;
 async function refresh(){

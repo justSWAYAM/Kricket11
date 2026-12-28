@@ -429,6 +429,13 @@ header,.workspace,.orbit{overflow-x:clip}
 #gridGame .board .grid{max-width:none;margin-block:-8px;width:calc(100% + 16px);margin-inline:-8px}
 #gridGame .board .grid th{height:76px}
 #gridGame .surface{scroll-margin-top:52px}
+#gridGame .gridDraw{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);white-space:nowrap;padding:14px 24px;background:#101b17;color:var(--mint);border:2px solid currentColor;border-radius:16px;font-size:clamp(24px,4vw,40px);box-shadow:0 8px 32px #0009}
+#gridGame .series{display:grid;padding-top:8px}
+#gridGame .series strong{color:var(--mint);font-size:22px}
+#gridGame .playerClocks{display:flex;text-align:center;font-size:12px}
+#gridGame .playerClocks>div{flex:1;color:#b7c3be}
+#gridGame .playerClocks [data-running=true]{color:inherit;font-weight:750}
+#gridGame .playerClocks [role=timer]{display:block;text-align:center;font-size:clamp(25px,2.1vw,34px)}
 #gridGame .grid td{height:clamp(112px,min(11.4vw,16svh),166px);border-radius:16px;background:#203a31;box-shadow:inset 0 0 0 1px #78e5bb55}
 #gridGame .grid td:has(button){background:none;box-shadow:none}
 #gridGame .grid td button:not(.place)[aria-pressed=false]{background:linear-gradient(#2b302e,#252928);border-color:#ffffff1c;color:#8e9995;font-size:22px;opacity:1}

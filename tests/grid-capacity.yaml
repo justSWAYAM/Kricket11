@@ -7,6 +7,7 @@ services:
     volumes:
       - ./grid-capacity.sql:/docker-entrypoint-initdb.d/01.sql:ro
       - ../database/prisma/migrations/202612220003_grid_rooms/migration.sql:/docker-entrypoint-initdb.d/02.sql:ro
+      - ../database/prisma/migrations/202612280001_grid_series/migration.sql:/docker-entrypoint-initdb.d/03.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
       interval: 1s

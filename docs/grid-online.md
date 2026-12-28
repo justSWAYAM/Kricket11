@@ -2,9 +2,13 @@
 
 Open **Grid → Online rooms**. Create an open or password-protected room, or join
 by ID or from the list. Both types are listed. The host is X. A three-second
-countdown starts when O joins. The shared board clock is mandatory (30–240s,
-default 150s). Three in a row wins; a full board without a line is a draw.
-Running out of time on your turn or explicitly forfeiting loses the match.
+countdown starts when O joins. Each player has a separate clock (30–240s,
+default 150s each). Only the current player's clock runs; unused time carries
+over to their next turn. Three in a row wins; a full board without a line is a draw.
+Running out of time or forfeiting loses the game. First to two wins takes
+the series; draws award no points. Request and accept a rematch to play a
+new board with fresh clocks and the other player starting. After a series
+win, accepting another rematch resets the score. Leaving closes rematches.
 Reloading the same tab restores the seat. Disconnects do not pause the clock.
 
 ## Deployment
@@ -15,7 +19,7 @@ with shared counters across NGINX workers. Two replicas run by default.
 Docker DNS is re-resolved every 5s. A disconnected tab can resume through
 either replica. The ordinary API runs with `GRID_EXTERNAL=true`; the Grid
 processes use the same image with a separate entry point and no OAuth secrets.
-Each gateway fetches `/games` only for creation, revalidating via ETag at most
+Each gateway fetches `/games` for admission and rematches, revalidating via ETag at most
 once per second during normal operation. Existing games can continue during
 a catalog outage. Scale with `docker compose up -d --no-deps --scale grid=3 grid`.
 Check the database connection budget first; subsequent ordinary `up` commands
@@ -35,10 +39,11 @@ Origin, and allow idle intervals over 30 seconds. No affinity is needed.
 
 ## Consistency and limits
 
-* PostgreSQL holds one row per match. A conditional UPDATE claims the only guest
+* PostgreSQL holds one row per room. A conditional UPDATE claims the only guest
   seat. Each accepted move compares the revision and checks database time.
-  Revision 0 waits, odd revisions give X the turn and even revisions give O
-  the turn until a result is set. Frozen cell eligibility survives data refresh.
+  Revision 0 waits. Revisions increase across boards; `turn` identifies the
+  running clock. Moves freeze that bank in milliseconds and set the opponent's
+  deadline atomically. Frozen cell eligibility survives data refresh.
   Neither answers, password digests nor seat digests appear in snapshots.
 * Gateways keep a local room-to-socket index. After a join, move, leave or
   timeout commits, queue the public room ID. Every 20ms each gateway can send
@@ -55,7 +60,7 @@ Origin, and allow idle intervals over 30 seconds. No affinity is needed.
   replica for automatic reads. Manual Refresh bypasses it. A listing can go
   stale; the database decides who joins.
   Waiting leases refresh every 15s and expire after 45s without renewal or
-  10 minutes total. Paired rows expire 10 minutes after joining. Heartbeats
+  10 minutes total. Paired rows expire 10 minutes after the latest board starts. Heartbeats
   detect broken connections; a new socket resumes with a tab-scoped UUID.
 * Budget 8 room connections and 1 session-affine listener per Grid gateway
   (direct PostgreSQL or session pooling, not transaction pooling), plus 8
