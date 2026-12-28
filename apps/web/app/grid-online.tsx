@@ -122,11 +122,16 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
     </div>;
     const details=<div className="roomDetails"><b>Room {room.id}</b>
       <span>You’re {room.mark} · {room.seconds}s each</span>
-      {!!room.deadline&&<div className="series" aria-live="polite">
-        <strong>X {room.x_wins} – {room.o_wins} O</strong>
-        <span>{champion?(champion===room.mark?"You win the series!":"Opponent wins the series"):"First to 2 wins"}</span>
+      {room.round_no>1&&<div className="series" aria-live="polite">
+        <span>{champion?(champion===room.mark?"You win the series!":"Opponent wins the series"):"Series · First to 2 wins"}</span>
+        <dl>
+          <div><dt>You</dt><dd>{room.mark==="X"?room.x_wins:room.o_wins}</dd></div>
+          <div><dt>Opponent</dt><dd>{room.mark==="X"?room.o_wins:room.x_wins}</dd></div>
+        </dl>
+      </div>}
+      <span className="rematchNotice" aria-live="polite">
         {room.closed?"Opponent left":requested?"Waiting for opponent…":room.rematch?"Rematch requested":champion?"Rematch starts a new series.":null}
-      </div>}{notice}</div>;
+      </span>{notice}</div>;
     if(!room.deadline)return <section className="roomLobby waitingRoom">
       <Matchup/>
       <h2>Waiting for a player</h2>
@@ -153,7 +158,7 @@ export function Online({back,play}:{back:()=>void;play:(live:Live,settings:React
     <div className="lobbyBanner">
       <div><button onClick={back}><ArrowLeft size={15}/>Back to Grid</button>
         <h2>Online rooms</h2>
-        <p>Three in a row wins the game. First to two wins the series.<br/>Only your clock runs on your turn. Run out of time and you lose the game.</p>
+        <p>Three in a row wins the game.<br/>Only your clock runs on your turn. Run out of time and you lose the game.</p>
       </div><Matchup/>
     </div>
     <div className="lobbyColumns">

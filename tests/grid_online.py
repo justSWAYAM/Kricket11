@@ -29,6 +29,8 @@ with sync_playwright() as pw:
     guest.get_by_role("button", name="Join", exact=True).first.click()
     expect(host.get_by_role("combobox")).to_be_enabled(timeout=8000)
     expect(guest.get_by_role("combobox")).to_be_disabled()
+    for page in (host, guest):
+        expect(page.locator(".series")).to_have_count(0)
     expect(guest.get_by_role("timer", name="You")).to_have_text("01:45")
     expect(host.get_by_role("timer", name="You")).to_have_text("01:43")
     expect(guest.get_by_role("timer", name="You")).to_have_text("01:45")
@@ -65,10 +67,16 @@ with sync_playwright() as pw:
         expect(guest.locator(".grid td").first).to_contain_text(player["name"])
         guest.get_by_role("button", name="Forfeit game").click()
     expect(host.locator(".scorebar")).to_contain_text("You win!")
-    expect(guest.locator(".series")).to_contain_text("X 1 – 0 O")
+    expect(guest.locator(".series")).to_have_count(0)
     host.get_by_role("button", name="Rematch").click()
+    expect(guest.locator(".rematchNotice")).to_have_text("Rematch requested")
+    for page in (host, guest):
+        expect(page.locator(".series")).to_have_count(0)
     guest.get_by_role("button", name="Accept rematch").click()
     expect(guest.get_by_role("combobox")).to_be_enabled(timeout=8000)
+    for page in (host, guest):
+        expect(page.locator(".series dt")).to_have_text(["You", "Opponent"])
+        expect(page.locator(".series dd")).to_have_text(["1", "0"] if page == host else ["0", "1"])
     expect(host.get_by_role("timer", name="You")).to_have_text("01:45")
     expect(guest.locator(".grid td button")).to_have_count(9)
     # Reserve distinct players for a full board, including scarce intersections.
@@ -95,7 +103,7 @@ with sync_playwright() as pw:
         page.get_by_role("combobox").press("Enter")
     for page in (host, guest):
         expect(page.locator(".surface .gridDraw")).to_have_text("Match drawn")
-        expect(page.locator(".series")).to_contain_text("X 1 – 0 O")
+        expect(page.locator(".series dd")).to_have_text(["1", "0"] if page == host else ["0", "1"])
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     guest.get_by_role("button", name="Rematch").click()
     host.get_by_role("button", name="Accept rematch").click()
@@ -105,6 +113,6 @@ with sync_playwright() as pw:
     guest.reload()
     expect(guest.locator(".series")).to_contain_text("Opponent wins the series")
     host.get_by_role("button", name="Back to rooms").click()
-    expect(guest.locator(".series")).to_contain_text("Opponent left")
+    expect(guest.locator(".rematchNotice")).to_contain_text("Opponent left")
     expect(host.locator(".roomLobby")).to_be_visible()
     browser.close()
