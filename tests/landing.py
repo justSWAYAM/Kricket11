@@ -1,5 +1,6 @@
 """Exercise WebGL, gesture fallback, navigation and the Pavilion."""
 import os
+import time
 from playwright.sync_api import sync_playwright, expect
 
 url=os.getenv("WEB_URL","http://localhost:3011")
@@ -38,9 +39,37 @@ with sync_playwright() as pw:
         search.blur()
         page.mouse.click(box["x"]+offset,box["y"]+box["height"]/2)
         expect(search).to_be_focused()
-    button("Kricket11 home").click()
+    page.go_back()
+    expect(page.locator(".quickGames button")).to_have_count(6)
+    expect(page.locator(".quickGames [data-recent=true]")).to_contain_text("Cricket Grid")
+    expect(page.locator(".stadium,.hero")).to_have_count(0)
+    assert page.evaluate("scrollY===0")
     button("Daily challenge").click()
     expect(page.locator("#daily .dailyCard")).to_have_count(4)
+    page.go_back()
+    expect(page.locator(".quickGames [data-recent=true]")).to_contain_text("Daily challenge")
+    marker=next(c for c in page.context.cookies() if c["name"]=="quickPlay")
+    assert abs(marker["expires"]-time.time()-48*3600)<60
+    # A visit just before expiry renews the window. Verify the server response
+    # itself so even the first paint has games instead of a flash of the hero.
+    page.context.add_cookies([{**marker,"expires":time.time()+90}])
+    response=page.reload()
+    assert 'class="quickGames"' in response.text() and 'class="tunnelDoors"' not in response.text()
+    expect(page.locator(".quickGames")).to_be_visible()
+    button("Replay entrance").click()
+    page.wait_for_selector(".stadium.arrived")
+    assert next(c for c in page.context.cookies() if c["name"]=="quickPlay")["expires"]>time.time()+47*3600
+    page.context.clear_cookies(name="quickPlay")
+    page.reload()
+    expect(page.locator(".hero")).to_be_visible()
+    page.goto(url+"/cricket-grid")
+    expect(page.locator(".grid td")).to_have_count(9)
+    button("Kricket11 home").click()
+    expect(page.locator(".quickGames [data-recent=true]")).to_contain_text("Cricket Grid")
+    button("Chase Master").click()
+    expect(page).to_have_url(url+"/chase-master")
+    button("Start Game").click()
+    expect(button("Start match")).to_be_visible()
     assert not errors,errors
     print("Ball, drag, scroll, Pavilion, Grid search and Daily passed")
     browser.close()
@@ -71,6 +100,21 @@ with sync_playwright() as pw:
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     button("Kricket11 home").tap()
     expect(page.locator(".ball")).to_be_hidden()
+    for width,height in [(320,568),(390,844),(600,800),(768,1024),(1366,768)]:
+        page.set_viewport_size({"width":width,"height":height})
+        expect(page.locator(".quickGames button")).to_have_count(6)
+        brand=page.locator(".quickBrand" if width<=600 else ".brand span")
+        expect(brand).to_have_text("Kricket11")
+        expect(brand).to_be_in_viewport()
+        feature=page.locator(".quickGames button").first
+        expect(feature).to_have_accessible_name("Chase Master")
+        expect(feature).to_be_in_viewport(ratio=1)
+        assert feature.bounding_box()["width"]>page.locator(".quickGames .gridArt").bounding_box()["width"]
+        assert page.locator(".quickGames").evaluate("""el=>{
+            const bottom=innerWidth<=600?document.querySelector('.bar').getBoundingClientRect().top:innerHeight;
+            return el.getBoundingClientRect().bottom<=bottom&&document.documentElement.scrollWidth<=innerWidth
+        }"""),width
+    page.set_viewport_size({"width":360,"height":780})
     expect(page.locator(".honours")).to_contain_text("1/5")
     expect(page.locator(".honours")).to_contain_text("70%")
     for trophy,game in [("Finisher","Chase Master"),("Crossed bats","Higher or Lower"),("Mystery Player","Mystery Player"),("The ten cup","Top 10"),("Golden ball","Grid")]:

@@ -1,5 +1,5 @@
 import type {Metadata} from "next";
-import {headers} from "next/headers";
+import {cookies,headers} from "next/headers";
 import {notFound} from "next/navigation";
 import Kricket from "../kricket";
 import {byPath} from "../site";
@@ -20,5 +20,6 @@ export async function generateMetadata(props:Props):Promise<Metadata>{
 }
 export default async function Page(props:Props){
   const page=await resolvePage(props);
-  return <Kricket initialRoute={page.route} origin={origin()} nonce={(await headers()).get("x-nonce")??""}/>;
+  const lastGame=(await cookies()).get("quickPlay")?.value;
+  return <Kricket initialRoute={page.route} lastGame={lastGame} origin={origin()} nonce={(await headers()).get("x-nonce")??""}/>;
 }
