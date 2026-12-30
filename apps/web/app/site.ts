@@ -14,7 +14,7 @@ export const pages=[
   {path:"/higher-or-lower",route:"Higher or Lower",name:"Higher or Lower",title:"IPL Higher or Lower – Cricket Stats Game | Kricket11",
     description:"Compare two IPL players and predict whose career stat is higher. Build a streak and share your score with friends.",
     heading:"Which player has the higher IPL total?",
-    guide:"Look at the stat above the players before you pick. A batter who hit more sixes may have fewer fours. Choose higher or lower for the second player and keep your streak alive with each correct call."},
+    guide:"Check the category under the first player’s name. Does the second player have a higher or lower IPL career total? Each correct call keeps your streak alive."},
   {path:"/mystery-player",route:"Daily/Mystery Player",name:"Mystery Player",title:"Guess the IPL Mystery Player – Daily Cricket Quiz | Kricket11",
     description:"Guess today’s hidden IPL player from nationality, team, role and matches. Finish the daily puzzle to unlock unlimited practice rounds.",
     heading:"How do you find the Mystery Player?",

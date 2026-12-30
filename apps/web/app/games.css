@@ -163,7 +163,10 @@ body:has(.storyDialog[open]){overflow:hidden}
 .workspace .streakGame article+article{background:#174e3d55;border-left:1px solid #ffffff40}
 .streakGame .duel h2{font-size:clamp(26px,3.2vw,42px);text-wrap:balance;letter-spacing:-.05em;text-shadow:0 2px 16px #0008}
 .streakGame .callSlot{display:grid;align-content:center;justify-items:center;gap:4px;width:100%;min-height:122px}
-.streakGame .duel strong{font-size:clamp(62px,7vw,86px);line-height:1.1}
+.streakGame .callMetric,.callResult>div{font-size:clamp(30px,4vw,52px);font-weight:800;letter-spacing:-.04em;line-height:1.15;color:var(--mint)}
+.callMetric{text-transform:capitalize}
+.callResult{display:grid;gap:6px}
+.callResult>div{color:#ffda89}
 .streakGame .callSlot span{font-size:16px;font-weight:550}
 .streakGame .candidateChoices{display:grid;gap:10px;width:min(100%,235px)}
 .workspace .streakGame .candidateChoices button{
@@ -186,16 +189,20 @@ body:has(.storyDialog[open]){overflow:hidden}
   @keyframes sealIn{from{opacity:0;transform:scale(.65) rotate(-15deg)}65%{transform:scale(1.09)}}
 }
 .streakGame:is([data-phase=over],[data-phase=timeout]) .versus{background:#ffaaa2}
-.streakGame .answers{margin-top:14px;justify-content:space-between}
-.workspace .streakGame .answers button{flex:0 0 min(38%,210px)}
-.workspace .streakGame:is([data-phase=over],[data-phase=timeout]) .answers p{color:#ffaaa2}
+.streakGame .runActions{margin-top:14px}
+.workspace .runActions>.checkStats{flex:0 0 auto;font-size:14px;background:transparent;color:var(--muted)}
+.statDialog{width:min(390px,90vw);padding:24px;border:1px solid var(--line);border-radius:20px;background:#101c19;color:var(--white)}
+.statDialog::backdrop{background:#030907bd}
+.statDialog h2{margin:0;font-size:21px}
+.statDialog p{color:var(--muted)}
+.statDialog dl>div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.statDialog dd{font-weight:800;color:var(--mint)}
 .workspace .streakGame .note{margin-top:16px;color:var(--muted)}
 @media(max-width:660px){
   .workspace .streakGame .duel{flex-direction:column;border-radius:20px}
   .workspace .streakGame article{flex:auto;min-height:clamp(168px,25svh,235px);padding:16px 14px 30px}
   .workspace .streakGame article+article{border:0;border-top:1px solid #ffffff40;padding:30px 14px 18px;min-height:clamp(215px,31svh,275px)}
   .streakGame .duel h2{min-height:0;margin:0 0 12px;font-size:clamp(22px,6.6vw,31px)}
-  .workspace .streakGame .duel strong{font-size:48px}
   .streakGame .callSlot span{font-size:14px}
   .streakGame article:first-child .callSlot{min-height:0}
   .streakGame .versus{width:40px;height:40px;top:0;position:relative;margin:-20px 0;transform:translateX(-50%);order:1}
@@ -241,7 +248,7 @@ body:has(.storyDialog[open]){overflow:hidden}
 }
 @media(prefers-reduced-motion:no-preference){
   .workspace .pageTitle,.workspace>section,.workspace>form,.workspace .gamePanel:not(:empty){animation:pageIn .22s var(--out) both}
-  .workspace .leaders .found,.workspace .result,.workspace .duel strong{animation:scoreIn .19s var(--out)}
+  .workspace .leaders .found,.workspace .result,.workspace .callResult{animation:scoreIn .19s var(--out)}
   .workspace progress{transition:opacity .16s}
   @keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   @keyframes scoreIn{from{opacity:.45;transform:translateY(3px)}}

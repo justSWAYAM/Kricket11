@@ -8,7 +8,36 @@ import {bestRun,useFinish,useProgress} from "./progress";
 import type {Index} from "./players";
 
 const limit=6000;
+const singular={runs:"run",wickets:"wicket",sixes:"six",fours:"four",catches:"catch"};
 type Run={score:number;recent:Comparison[];phase:"ask"|"correct"|"over"|"timeout";deadline:number};
+
+function CheckStats({players,q}:{players:string[];q:Comparison}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [revealed,setRevealed]=useState(false);
+  function close(){
+    setRevealed(false);
+    dialog.current?.close();
+  }
+  return <>
+    <button className="checkStats" onClick={()=>dialog.current?.showModal()}>Reveal stats</button>
+    <dialog className="statDialog" ref={dialog} aria-labelledby="statTitle" onCancel={()=>setRevealed(false)}>
+      {revealed?<>
+        <h2 id="statTitle">IPL career {q.metric}</h2>
+        <dl>{[q.first,q.second].map((value,i)=><div key={i}>
+          <dt>{players[i]}</dt><dd>{value.toLocaleString("en-IN")}</dd>
+        </div>)}</dl>
+        <button autoFocus onClick={close}>Close</button>
+      </>:<>
+        <h2 id="statTitle">Are you sure you want to see the stat?</h2>
+        <p>These totals could spoil a future Chase Master game.</p>
+        <div className="answers">
+          <button onClick={close}>No</button>
+          <button onClick={()=>setRevealed(true)}>Yes</button>
+        </div>
+      </>}
+    </dialog>
+  </>;
+}
 
 function next(pack:Pack,score:number,recent:Comparison[]):Run{
   const question=drawComparison(pack.streak,score,recent);
@@ -85,6 +114,7 @@ export function HigherLower({pack,index,daily}:{pack:Pack;index:Index;daily:bool
   const q=recent[recent.length-1];
   const players=[q.a,q.b].map(i=>index.name(pack.streak.ids[i]));
   const answer=q.second>q.first?"Higher":"Lower";
+  const gap=Math.abs(q.second-q.first);
   const over=phase==="over"||phase==="timeout";
   const best=Math.max(score,bestRun(history));
   useFinish(over||won,pack.day,"Higher or Lower",score,won?5:score+1,won?"Daily five":"Streak");
@@ -112,8 +142,8 @@ export function HigherLower({pack,index,daily}:{pack:Pack;index:Index;daily:bool
       <article>
         <h2>{players[0]}</h2>
         <div className="callSlot">
-          <strong>{q.first.toLocaleString("en-IN")}</strong>
-          <span>IPL career <b>{q.metric}</b></span>
+          <small>IPL career</small>
+          <b className="callMetric">{q.metric}</b>
         </div>
       </article>
       <article aria-labelledby="candidate">
@@ -122,18 +152,19 @@ export function HigherLower({pack,index,daily}:{pack:Pack;index:Index;daily:bool
           {phase==="ask"?<div className="candidateChoices" role="group" aria-label={`Does ${players[1]} have more or fewer IPL ${q.metric} than ${players[0]}?`}>
             <button ref={primary} onClick={e=>{keyboard.current=e.detail===0;call("Higher")}}><ArrowUp size={20}/>Higher</button>
             <button onClick={e=>{keyboard.current=e.detail===0;call("Lower")}}><ArrowDown size={20}/>Lower</button>
-          </div>:<>
-            <strong>{q.second.toLocaleString("en-IN")}</strong>
-            <span>IPL career <b>{q.metric}</b></span>
-          </>}
+          </div>:over?<div className="callResult" role="status">
+            <small>{phase==="timeout"?"Time’s up · Gap":"Lost by"}</small>
+            <div>{gap.toLocaleString("en-IN")} {gap===1?singular[q.metric]:q.metric}</div>
+            <span>Streak ended at {score}</span>
+          </div>:<div className="callMetric" role="status">Correct!</div>}
         </div>
       </article>
       <span className="versus" aria-hidden="true">{phase==="ask"?"VS":over?<X/>:<SuccessMark size={40}/>}</span>
     </div>
     {won&&<p role="status">Five in a row! Daily goal complete.</p>}
-    {over&&<div className="answers">
-      <p role="status">{phase==="timeout"&&"Time’s up. "}Streak ended at {score}. {answer} by {Math.abs(q.second-q.first).toLocaleString("en-IN")}.</p>
+    {over&&<div className="answers runActions">
       <button ref={primary} onClick={e=>{keyboard.current=e.detail===0;setRun(next(pack,0,recent))}}>Play again</button>
+      <CheckStats players={players} q={q}/>
     </div>}
     {score>0?<ShareRun key={score} score={score}/>:phase==="ask"&&<div className="note">One miss ends your streak. No round limit.</div>}
   </div>;
