@@ -128,7 +128,7 @@ with sync_playwright() as pw:
         first,second=[stats[metric][ids[n]] for n in names]
         assert first!=second
         click("Higher" if (second>first)==(i<23) else "Lower")
-        expect(page.locator(".duel strong").last).to_have_text(f"{second:,}")
+        expect(page.locator(".duel strong")).to_have_count(0)
         if i==10:
             click("Games menu")
             click("Grid")
@@ -138,7 +138,8 @@ with sync_playwright() as pw:
         if i<23:
             expect(page.get_by_role("button",name="Next",exact=True)).to_have_count(0)
             expect(page.locator(".candidateChoices")).to_be_visible()
-    expect(page.locator(".answers")).to_contain_text("Streak ended at 23")
+    expect(page.locator(".duel .callResult")).to_contain_text("Streak ended at 23")
+    expect(page.locator(".callResult div")).to_contain_text(f"{abs(second-first):,} ")
     expect(page.locator(".victory,.companion")).to_have_count(0)
     expect(page.locator(".victoryBurst")).to_have_count(0)
     click("Share streak")
