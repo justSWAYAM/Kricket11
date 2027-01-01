@@ -135,7 +135,7 @@ export function Mystery({index,day}:{index:Index;day:string}){
     <details><summary>How scores work <ChevronDown size={15}/></summary>
       <p>Each tile compares your guess with the hidden player. Roles are Batsman, Bowler or All-rounder. N/A means no confirmed IPL team, including retired players. N/A matches only N/A.</p>
       <p>More or Fewer tells you whether the hidden player has played more or fewer IPL matches. Higher scores mean a closer guess. Only the right name scores 100.</p>
-      <p>Wicketkeepers count as batsmen. Bowlers get extra credit for matching spin or pace, and all-rounders for matching batting or bowling. The closer the match counts, the better.</p>
+      <p>Wicketkeepers count as batsmen. Pacers and spinners both count as bowlers. Batting and bowling all-rounders both count as all-rounders.</p>
       <p>Scores range from −52 to 100. Roles and contracts adapted from <a href="https://iplt20players.com/data">iplt20players.com</a> (16 Dec 2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
     </details>
     {!guesses.length&&<div className="guessBudget" inert={busy}>
