@@ -154,6 +154,9 @@ async function play(device) {
     await btn("Start Game").click();
     assert.equal(posts, 0);
     await btn("Start match").waitFor();
+    const timerSwitch = page.getByRole("switch",{name:"30-second timer"});
+    assert.equal(await timerSwitch.getAttribute("aria-checked"),"false");
+    await timerSwitch.click();
     await page.waitForTimeout(850);
     await shot("start");
     assert.ok(
@@ -172,9 +175,12 @@ async function play(device) {
     const response = () =>
       page.waitForResponse((r) => r.url().endsWith("/api/chase") && r.status() === 200).then((r) => r.json());
     await btn("Start match").click();
+    await page.getByRole("timer").waitFor();
     await btn("Pause").click();
+    await timerSwitch.click();
     await state("suspended");
     await btn("Resume").click();
+    assert.equal(await page.getByRole("timer").count(),0);
     await state("running");
     await btn("Mute").click();
     await state("suspended");
@@ -187,6 +193,7 @@ async function play(device) {
     await page.locator(".cmQuestion").waitFor();
     await board(m);
     const players = (await (await page.request.get(url + "/api/games")).json()).players;
+    players.push(...m.extra.map(([id,name])=>({id,name})));
     const search = page.getByRole("combobox");
     await search.waitFor();
     await shot("question");

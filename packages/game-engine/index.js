@@ -16,7 +16,7 @@ export function choosePair(pool, random = Math.random) {
 }
 import {TEAMS,NATIONALITIES,HARD_TEAMS,HARD_METRICS} from "./criteria.js";
 export {TEAMS,NATIONALITIES,HARD_METRICS};
-export {mysteryClues,mysteryScore,dailyWins} from "./mystery.js";
+export {mysteryClues,mysteryRole,mysteryScore,dailyWins} from "./mystery.js";
 export {buildStreakDeck,comparisonDifficulty,drawComparison,streakWeights} from "./streak.js";
 
 export function metricTags(t) {

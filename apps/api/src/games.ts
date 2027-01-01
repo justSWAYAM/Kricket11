@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
-import {questions,targets,balls} from "./chase-engine.js";
+import {targets,balls} from "./chase-engine.js";
+import {chaseSplits,chaseStats,type Split} from "./chase-stats.js";
 import {createHash} from "node:crypto";
 import type {PrismaClient} from "@prisma/client";
 import {buildStreakDeck,makeGrid,metricTags,NATIONALITIES,TEAMS,shuffled,matchDay,
@@ -89,11 +90,10 @@ async function build(db:PrismaClient,day:string){
   })),random);
   const disabled=settings.filter(s=>s.key.startsWith("pause:")).map(s=>s.key.slice(6));
   const pack:Pack={day,players,hard,top,streak,disabled,chase:{targets,balls}};
-  const chase={
-    pool:questions(career),
-    version:createHash("sha256").update(JSON.stringify(career)).digest("hex"),
-    players:new Map(career.map(c=>[c.id,{...c,name:roster.get(c.id)!.name}]))
-  };
+  let pendingChase:Promise<ReturnType<typeof chaseStats>>|undefined;
+  const chase=()=>pendingChase??=db.$queryRaw<Split[]>(chaseSplits)
+    .then(splits=>chaseStats(career,splits,roster))
+    .catch(err=>{pendingChase=undefined;throw err});
   const body=JSON.stringify(pack);
   // Keep statistical search server-side, separate from the browser name index.
   const directory=career.map(({id,matches,runs,wickets,sixes})=>{

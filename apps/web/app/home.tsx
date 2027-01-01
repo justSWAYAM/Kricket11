@@ -18,7 +18,7 @@ function watchPhone(update:()=>void){
 function usePhone(){
   return useSyncExternalStore(watchPhone,()=>matchMedia(phoneQuery).matches,()=>false);
 }
-const chase={title:"Chase Master",tab:"Chase Master",caption:"Pick IPL players to chase a target in 15 balls.",art:"chase"} as const;
+const chase={title:"Chase Master",tab:"Chase Master",caption:"Chase a target with IPL and international stats in 15 balls.",art:"chase"} as const;
 const otherGames=[
   {title:"Cricket Grid",tab:"Grid",caption:"Match each player to a row and a column.",art:"grid"},
   {title:"Top 10",tab:"Top 10",caption:"Name the ten leaders for an IPL stat.",art:"ten"},

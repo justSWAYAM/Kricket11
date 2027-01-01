@@ -318,6 +318,17 @@
   align-items: center;
   gap: 10px;
 }
+.workspace .cm button.cmClockSwitch {
+  display: flex;
+  margin: 6px auto;
+  gap: 6px;
+  padding: 7px 13px;
+  font-size: 14px;
+}
+.cmClockSwitch[aria-checked="true"] {
+  color: var(--mint);
+  border-color: currentColor;
+}
 .cmTimer {
   display: inline-flex;
   align-items: center;

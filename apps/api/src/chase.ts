@@ -28,16 +28,17 @@ export function chaseRoutes(
       if(!limit.isAllowed&&limit.isExceeded)
         return reply.code(429).header("Retry-After",limit.ttlInSeconds).send({error:"Too many starts. Try again shortly."});
     }
-    const [{ chase, pack }, user] = await Promise.all([games(), identity(req)]);
+    const [{ chase: loadChase, pack }, user] = await Promise.all([games(), identity(req)]);
     const owner = user?.id ?? null;
     if (pack.disabled.includes("Chase Master")) return reply.code(409).send({ error: "Game paused" });
+    const chase = await loadChase();
     if ("level" in body) {
       const target = targets[body.level],
         id = randomUUID();
       const state: State = { deck: draw(chase.pool, target), history: [], target, version: chase.version };
       await db.chaseMatch.deleteMany({ where: { expires: { lt: new Date() } } });
       await db.chaseMatch.create({ data: { id, owner, state, expires: new Date(Date.now() + 86400000) } });
-      return { id, ...summary(state) };
+      return { id, ...summary(state), extra: chase.extra };
     }
     const { id, ball, player } = body;
     // Lock before reading the ordinal. A lost response can be replayed after
@@ -52,11 +53,13 @@ export function chaseRoutes(
         return { id, ...summary({ ...state, history: state.history.slice(0, ball) }) };
       if (old || ball !== state.history.length + 1 || !summary(state).question)
         return { error: "This delivery is no longer active." };
-      if (chase.version !== state.version) return { error: "IPL data changed. Restart for the new edition." };
-      const p = player === null ? null : chase.players.get(player);
-      if (p === undefined || (p && !Number.isSafeInteger(p[state.deck[ball - 1].metric])))
+      if (chase.version !== state.version) return { error: "Cricket data changed. Restart for the new edition." };
+      const q = state.deck[ball-1];
+      const board = chase.boards.get(q.context);
+      if (!board || (player !== null && (!chase.names.has(player) ||
+        (q.format === "IPL" && !chase.boards.get("IPL matches")!.has(player)))))
         return { error: "Statistic unavailable. Select another player." };
-      const next = deliver(state, ball, p, p?.name ?? "");
+      const next = deliver(state, ball, player, board, chase.names);
       await tx.chaseMatch.update({ where: { id }, data: { state } });
       return { id, ...next };
     });

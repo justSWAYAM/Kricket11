@@ -1,4 +1,4 @@
-function group(role){
+export function mysteryRole(role){
   if(role==="Spinner"||role==="Pacer")return "Bowler";
   return role==="Batsman"?"Batsman":"All-rounder";
 }
@@ -6,21 +6,20 @@ function group(role){
 export function mysteryClues(a,b){
   return {
     country:a.country===b.country?"match":"miss",
-    team:!a.team||!b.team?"unknown":a.team===b.team?"match":"miss",
-    role:a.role===b.role?"match":group(a.role)===group(b.role)?"partial":"miss",
+    team:a.team===b.team?"match":"miss",
+    role:mysteryRole(a.role)===mysteryRole(b.role)?"match":"miss",
     matches:a.matches===b.matches?"match":a.matches<b.matches?"higher":"lower"
   };
 }
 
 export function mysteryScore(a,b){
   if(a.id===b.id)return 100;
-  const role=a.role===b.role?55:group(a.role)===group(b.role)?30:0;
-  const nationality=a.country===b.country?40:0;
+  const clues=mysteryClues(a,b);
+  const role=clues.role==="match"?55:0;
+  const nationality=clues.country==="match"?40:0;
   const matches=26*Math.max(0,1-Math.abs(a.matches-b.matches)/100);
-  // Omit the team dimension entirely if either player has no current contract.
-  const teamWeight=a.team&&b.team?30:0;
-  const team=a.team===b.team?teamWeight:0;
-  return Math.round(151*(role+nationality+matches+team)/(121+teamWeight))-52;
+  const team=clues.team==="match"?30:0;
+  return Math.round(role+nationality+matches+team)-52;
 }
 
 export function dailyWins(history,day){

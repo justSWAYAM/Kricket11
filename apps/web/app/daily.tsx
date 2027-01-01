@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {ArrowRight,ChartNoAxesColumn,ChevronDown,ChevronsDown,ChevronsUp,Flame,Globe2,Grid2X2,ListOrdered,Shield,Shirt,Shuffle,Trophy,UserRoundSearch} from "lucide-react";
 import {SuccessMark} from "./marks";
-import {dailyWins,mysteryClues,mysteryScore,shuffled,type MysteryProfile,type Pack} from "@cricket/game-engine";
+import {dailyWins,mysteryClues,mysteryRole,mysteryScore,shuffled,type MysteryProfile,type Pack} from "@cricket/game-engine";
 import {Picker,type Index} from "./players";
 import {request,useProgress} from "./progress";
 import {Segments} from "./segments";
@@ -52,7 +52,7 @@ type Run={day:string;accountId:string|null;round:number;budget:number|null;guess
 const columns=["country","team","role","matches"] as const;
 const labels={country:"Nation",team:"IPL team",role:"Role",matches:"Matches"};
 const columnIcons={country:Globe2,team:Shield,role:Shirt,matches:ChartNoAxesColumn};
-const hints={match:"Match",miss:"Different",partial:"Same role",unknown:"Skipped",higher:"More",lower:"Fewer"};
+const hints={match:"Match",miss:"Different",higher:"More",lower:"Fewer"};
 export function Mystery({index,day}:{index:Index;day:string}){
   const {record,session:{user}}=useProgress();
   const accountId=user?.id??null;
@@ -133,8 +133,8 @@ export function Mystery({index,day}:{index:Index;day:string}){
       <button onClick={()=>{setPractice(undefined);setBudget(run.budget??20);setError("")}}>Back to daily</button></div>}
     {!answer&&<p>Guess any IPL player to get clues. The hidden player has played at least 50 matches.</p>}
     <details><summary>How scores work <ChevronDown size={15}/></summary>
-      <p>Each tile compares your guess with the hidden player. More or fewer tells you how many matches to look for next. Same role means the subtype differs.</p>
-      <p>Higher scores mean a closer guess. Only the right name scores 100. A grey team tile means one or both players have no confirmed 2027 contract, so team doesn’t count.</p>
+      <p>Each tile compares your guess with the hidden player. Roles are Batsman, Bowler or All-rounder. N/A means no confirmed IPL team, including retired players. N/A matches only N/A.</p>
+      <p>More or Fewer tells you whether the hidden player has played more or fewer IPL matches. Higher scores mean a closer guess. Only the right name scores 100.</p>
       <p>Wicketkeepers count as batsmen. Bowlers get extra credit for matching spin or pace, and all-rounders for matching batting or bowling. The closer the match counts, the better.</p>
       <p>Scores range from −52 to 100. Roles and contracts adapted from <a href="https://iplt20players.com/data">iplt20players.com</a> (16 Dec 2026, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
     </details>
@@ -147,7 +147,7 @@ export function Mystery({index,day}:{index:Index;day:string}){
     <div role="status">{error|| (busy?(answer?"Drawing a player…":"Scoring…"):answer?<div className="mysteryAnswer">
       <span className="eyebrow">{won?"You got it!":"Out of guesses"} · {practice?"Practice":"Today’s player"}</span>
       <h2>{index.name(answer.id)}</h2>
-      <span>{[answer.country,answer.team,answer.role,`${answer.matches} IPL matches`].filter(Boolean).join(" · ")}</span>
+      <span>{[answer.country,answer.team??"N/A",mysteryRole(answer.role),`${answer.matches} IPL matches`].join(" · ")}</span>
     </div>:null)}</div>
     {answer&&<div className="mysteryActions">
       {exhausted&&!practice&&<button disabled={busy} onClick={()=>{setRetry(true);setError("")}}>Try again</button>}
@@ -164,7 +164,7 @@ export function Mystery({index,day}:{index:Index;day:string}){
         {columns.map(k=>{
           const clue=g.clues[k];
           return <span key={k} data-clue={clue}>
-            {g[k]??"N/A"}<small>
+            {k==="role"?mysteryRole(g.role):g[k]??"N/A"}<small>
               {clue==="higher"&&<ChevronsUp size={15} aria-hidden="true"/>}
               {clue==="lower"&&<ChevronsDown size={15} aria-hidden="true"/>}
               {hints[clue]}

@@ -125,7 +125,7 @@ export function Games({tab,daily,go}:{tab:string;daily:boolean;go:(name:string)=
         <TopTen key={level} day={pack.day} game={pack.top[level]} limit={level?24:16} index={index}/>
       </>}
       {tab==="Higher or Lower"&&ready&&<HigherLower key={user?.id??"guest"} pack={pack} index={index} daily={daily}/>}
-      {tab==="Chase Master"&&ready&&(pack.chase?<Chase key={user?.id??"guest"} config={pack.chase} index={index} day={pack.day} go={go}/>:<p>Reconnect to load Chase Master.</p>)}
+      {tab==="Chase Master"&&ready&&(pack.chase?<Chase key={user?.id??"guest"} config={pack.chase} players={pack.players} index={index} day={pack.day} go={go}/>:<p>Reconnect to load Chase Master.</p>)}
     </div>:!error&&gameTabs.has(tab)&&<p>Loading games…</p>}
     {gameTabs.has(tab)&&<aside className="dataNote">
       <Database size={16} aria-hidden="true"/>

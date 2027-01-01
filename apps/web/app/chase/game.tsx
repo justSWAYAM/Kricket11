@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CircleHelp, Maximize, Minimize, Pause, RotateCcw, Timer, Volume2, VolumeX, X } from "lucide-react";
-import type { ChaseConfig } from "@cricket/game-engine";
-import { Picker, type Index } from "../players";
+import type { ChaseConfig, GridPlayer } from "@cricket/game-engine";
+import { Picker, playerIndex, type Index } from "../players";
 import { useAvatar } from "../profile";
 import { request, useFinish, useProgress } from "../progress";
 import { Field, idle, type Frame } from "./field";
@@ -24,17 +24,16 @@ function Introduction({ start, balls }: { start: () => void; balls: number }) {
         alt="A lofted shot heading for the gold six segment in Chase Master"
       />
       <div>
-        <small className="eyebrow">IPL · {balls} balls</small>
+        <small className="eyebrow">IPL &amp; internationals · {balls} balls</small>
         <h2 id="cmGuide">Chase the target</h2>
         <p>
-          Each IPL question is one ball. Name a player who clears the mark. The closer you get, the more you
-          score.
+          Each question is one ball. Pick a player who just clears the mark. The closer you get, the more you score.
         </p>
         <p>
           For <b>more than 1,000 runs</b>, 1,050 earns six. A distant 6,000 earns one. Miss the mark or land
           exactly on 1,000 and it’s a dot.
         </p>
-        <p>Submit within {secondsPerBall} seconds per ball. Time out and you score a dot.</p>
+        <p>Check the format, team and ground. For a question about Eden Gardens, only matches played there count.</p>
         <button className="cmAction" onClick={start}>
           Start Game
         </button>
@@ -45,14 +44,12 @@ function Introduction({ start, balls }: { start: () => void; balls: number }) {
 function Rules() {
   return (
     <p>
-      Name a player just over the target statistic to score more runs. For more than 1,000 runs,{" "}
-      <b>1,050 earns six</b>, 6,000 earns one and 1,000 earns a dot.
-      {" "}You have {secondsPerBall} seconds per ball.
+      Aim just above the mark. Equal or below scores a dot. Only the format, team and venue in the question count.
     </p>
   );
 }
-type Props = { config: ChaseConfig; index: Index; day: string; go: (page: string) => void };
-export default function Chase({ config, index, day, go }: Props) {
+type Props = { config: ChaseConfig; players:GridPlayer[]; index: Index; day: string; go: (page: string) => void };
+export default function Chase({ config, players, index, day, go }: Props) {
   const avatar = useAvatar(),
     {
       session: { user },
@@ -62,6 +59,10 @@ export default function Chase({ config, index, day, go }: Props) {
   const [match, setMatch] = useState<Match>(),
     [pending, setPending] = useState<Match>();
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [world, setWorld] = useState<Index>();
+  const [timed, setTimed] = useState(() => {
+    try { return localStorage.getItem("kricket11:chase-timer") === "1"; } catch { return false; }
+  });
   const [selected, select] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -92,13 +93,14 @@ export default function Chase({ config, index, day, go }: Props) {
     won: false,
   };
   const q = m.question;
+  const picker = q?.format && q.format !== "IPL" && world ? world : index;
   const [seconds, setSeconds] = useState(secondsPerBall);
   const remaining = useRef(secondsPerBall * 1000);
   const deadline = useRef(0);
   const retryLocked = !!error && !error.includes("Statistic unavailable");
   const expire = useEffectEvent(() => { void send(true); });
   useEffect(() => {
-    if (phase !== "question" || overlay || busy || retryLocked) return;
+    if (!timed || phase !== "question" || overlay || busy || retryLocked) return;
     deadline.current = performance.now() + remaining.current;
     let timer: ReturnType<typeof setTimeout>;
     function tick() {
@@ -114,7 +116,17 @@ export default function Chase({ config, index, day, go }: Props) {
       remaining.current = Math.max(0, deadline.current - performance.now());
       deadline.current = 0;
     };
-  }, [phase, overlay, busy, retryLocked]);
+  }, [timed, phase, overlay, busy, retryLocked]);
+  const timerSwitch = (
+    <button className="cmClockSwitch" role="switch" aria-checked={timed} aria-label="30-second timer"
+      disabled={busy || (phase === "question" && retryLocked)}
+      onClick={() => {
+        setTimed(!timed);
+        try { localStorage.setItem("kricket11:chase-timer",timed ? "0" : "1"); } catch {}
+      }}>
+      <Timer size={16}/> {secondsPerBall}s per ball · {timed ? "On" : "Off"}
+    </button>
+  );
   useFinish(
     phase === "result",
     day,
@@ -194,7 +206,7 @@ export default function Chase({ config, index, day, go }: Props) {
     requestAnimationFrame(() => document.getElementById("games")?.scrollIntoView());
   }
   async function send(expired = false) {
-    const missed = expired || seconds === 0 || (deadline.current > 0 && performance.now() >= deadline.current);
+    const missed = timed && (expired || seconds === 0 || (deadline.current > 0 && performance.now() >= deadline.current));
     if (lock.current || overlay || !(phase === "setup" || (phase === "question" && (selected || missed) && q))) return;
     if (q && missed) setSeconds(0);
     const token = ++sequence.current;
@@ -206,7 +218,7 @@ export default function Chase({ config, index, day, go }: Props) {
     setError("");
     try {
       audio.enable(!muted);
-      const next = await request<Match>(
+      const next = await request<Match & {extra?:[string,string][]}>(
         "chase",
         q ? { id: m.id, ball: m.history.length + 1, player: missed ? null : selected } : { level },
         controller.signal,
@@ -217,6 +229,7 @@ export default function Chase({ config, index, day, go }: Props) {
         setPending(next);
         change("shot");
       } else {
+        if (next.extra) setWorld(playerIndex([...players,...next.extra.map(([id,name])=>({id,name,aliases:[],tags:[]}))]));
         setMatch(next);
         change("question");
         box.current?.scrollIntoView({ block: "nearest" });
@@ -340,7 +353,7 @@ export default function Chase({ config, index, day, go }: Props) {
           {phase === "intro" && <Introduction balls={config.balls} start={() => change("setup")} />}
           {phase === "setup" && (
             <div className="cmCard cmIntro">
-              <small className="eyebrow">IPL · Career challenge</small>
+              <small className="eyebrow">IPL &amp; internationals</small>
               <h2>
                 Chase <em>{m.target}</em> in {config.balls} balls
               </h2>
@@ -358,6 +371,7 @@ export default function Chase({ config, index, day, go }: Props) {
                   </button>
                 ))}
               </div>
+              {timerSwitch}
               <button className="cmAction" disabled={busy} onClick={() => send()}>
                 {busy ? "Starting…" : "Start match"}
               </button>
@@ -367,18 +381,18 @@ export default function Chase({ config, index, day, go }: Props) {
           {(phase === "question" || phase === "shot") && q && (
             <div className="cmCard cmQuestion" inert={busy || phase === "shot"}>
               <small className="eyebrow cmBallLabel">
-                <span>{label} · IPL {category(q)}</span>
-                <span className="cmTimer" role="timer" data-urgent={seconds <= 5}>
+                <span>{label} · {category(q)}</span>
+                {timed && <span className="cmTimer" role="timer" data-urgent={seconds <= 5}>
                   <Timer size={15} aria-hidden="true"/>{seconds}s
-                </span>
+                </span>}
               </small>
               <h2>{prompt(q)}</h2>
               <p>
-                {m.target - m.score} needed from {m.left} {m.left === 1 ? "ball" : "balls"}
+                Aim just above the mark for six
               </p>
               {!seconds ? <div className="cmChoice">Time’s up · Dot ball</div> : selected ? (
                 <div className="cmChoice">
-                  <strong>{index.name(selected)}</strong>
+                  <strong>{picker.name(selected)}</strong>
                   <button
                     disabled={retryLocked}
                     onClick={() => {
@@ -390,7 +404,7 @@ export default function Chase({ config, index, day, go }: Props) {
                   </button>
                 </div>
               ) : (
-                <Picker delay={130} index={index} used={unused} select={select} />
+                <Picker delay={130} index={picker} used={unused} select={select} />
               )}
               <button
                 className="cmAction"
@@ -423,11 +437,13 @@ export default function Chase({ config, index, day, go }: Props) {
                     costs one ball. Reach the target before you run out.
                   </p>
                   <p>
-                    Up to 10% over: 6 · 25%: 4 · 50%: 3 · 100%: 2 · Beyond: 1. If no player is within 10%,
+                    Milestones: up to 10% over: 6 · 25%: 4 · 50%: 3 · 100%: 2 · Beyond: 1. If no player is within 10%,
                     closest totals earn the most by rank.
                   </p>
+                  <p>International stats use recorded men’s matches. With the timer on, running out of time scores a dot.</p>
                 </>
               )}
+              {timerSwitch}
               <button className="cmAction" onClick={() => setOverlay(null)}>
                 {active ? "Resume" : "Close"}
               </button>

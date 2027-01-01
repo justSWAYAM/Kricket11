@@ -4,9 +4,10 @@ export function choosePair(pool: Candidate[], random?: () => number): {first: Ca
 export type GridPlayer={id:string;name:string;aliases:string[];tags:string[]};
 export type Board={rows:string[];cols:string[]};
 export type MysteryProfile={id:string;team:string|null;country:string;role:"Batsman"|"Spinner"|"Pacer"|"Batting all-rounder"|"Bowling all-rounder";matches:number};
+export function mysteryRole(role:MysteryProfile["role"]):"Batsman"|"Bowler"|"All-rounder";
 export function mysteryScore(a:MysteryProfile,b:MysteryProfile):number;
 export function mysteryClues(a:MysteryProfile,b:MysteryProfile):{
-  country:"match"|"miss";team:"match"|"miss"|"unknown";role:"match"|"partial"|"miss";matches:"match"|"higher"|"lower"
+  country:"match"|"miss";team:"match"|"miss";role:"match"|"miss";matches:"match"|"higher"|"lower"
 };
 export function dailyWins(history:{day:string;game:string;score:number;total:number;detail:string}[],day:string):Set<string>;
 export type Totals={id:string;team:string|null;season:number|null;matches:number;runs:number;fours:number;sixes:number;centuries:number;balls:number;outs:number;wickets:number;hauls:number;legal:number;conceded:number;catches:number};

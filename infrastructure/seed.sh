@@ -26,5 +26,7 @@ GRANT USAGE ON SCHEMA ipl, editorial, app TO cricket_api;
 GRANT SELECT ON ipl.player_totals,ipl.players,ipl.profiles,ipl.aliases,ipl.snapshot,editorial.picks TO cricket_api;
 GRANT USAGE ON SCHEMA international TO cricket_api;
 GRANT SELECT ON ipl.player_match,international.appearances TO cricket_api;
+GRANT SELECT ON international.matches,international.players,international.performances TO cricket_api;
+GRANT SELECT ON ipl.match_venues,ipl.deliveries,ipl.innings TO cricket_api;
 ALTER DEFAULT PRIVILEGES IN SCHEMA app GRANT SELECT, INSERT ON TABLES TO cricket_api;
 SQL

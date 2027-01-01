@@ -1,9 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {dailyWins,mysteryScore,type MysteryProfile} from "@cricket/game-engine";
+import {dailyWins,mysteryClues,mysteryRole,mysteryScore,type MysteryProfile} from "@cricket/game-engine";
 
-test("Mystery compares only nationality, known current contracts, role and match count",()=>{
+test("Mystery compares nationality, team including N/A, broad role and match count",()=>{
   const target:MysteryProfile={id:"a",team:"MI",country:"India",role:"Pacer",matches:120};
   const guess={...target,id:"b",birth:1950,teams:["CSK"],debut:1995};
   const score=(changes:Partial<MysteryProfile>)=>mysteryScore(target,{...guess,...changes});
@@ -13,13 +13,26 @@ test("Mystery compares only nationality, known current contracts, role and match
   assert.ok(score({team:"CSK"})<score({}));
   assert.ok(score({country:"Australia"})<score({}));
   assert.ok(score({matches:119})>score({matches:60}));
-  assert.ok(score({})>score({role:"Spinner"}));
+  assert.equal(score({}),score({role:"Spinner"}));
+  assert.equal(mysteryClues(target,{...guess,role:"Spinner"}).role,"match");
+  assert.equal(mysteryClues(target,guess).team,"match");
+  assert.equal(mysteryClues(target,{...guess,team:"CSK"}).team,"miss");
   assert.ok(score({role:"Spinner"})>score({role:"Batsman"}));
   const retired:MysteryProfile={...target,team:null,role:"Bowling all-rounder"};
   const batting:MysteryProfile={...guess,role:"Batting all-rounder"};
-  assert.equal(mysteryScore(retired,batting),mysteryScore(retired,{...batting,team:null}));
+  const unassigned={...batting,team:null};
+  assert.equal(mysteryClues(retired,unassigned).team,"match");
+  assert.equal(mysteryClues(retired,batting).team,"miss");
+  assert.equal(mysteryClues(batting,retired).team,"miss");
+  assert.equal(mysteryScore(retired,unassigned),99);
+  assert.equal(mysteryScore(retired,batting),score({team:"CSK"}));
+  assert.equal(mysteryClues(retired,batting).role,"match");
+  assert.equal(mysteryClues(retired,guess).role,"miss");
   assert.ok(mysteryScore(retired,batting)>mysteryScore(retired,guess));
-  assert.ok(mysteryScore(retired,batting)<mysteryScore(retired,{...batting,role:retired.role}));
+  assert.equal(mysteryScore(retired,batting),mysteryScore(retired,{...batting,role:retired.role}));
+  assert.equal(mysteryRole("Batsman"),"Batsman");
+  assert.equal(mysteryRole(target.role),"Bowler");
+  assert.equal(mysteryRole(retired.role),"All-rounder");
 });
 
 test("current and legacy player catalog uses five subroles and no retired team",()=>{

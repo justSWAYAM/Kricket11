@@ -1,8 +1,8 @@
 import { zone, zones } from "./physics";
 
 const verbs = { runs: "scored", fours: "hit", sixes: "hit", matches: "played", wickets: "taken",
-  catches: "taken", threeWicketGames: "taken" };
-export type Question = { metric: keyof typeof verbs; threshold: number };
+  catches: "taken", innings: "batted in", threeWicketGames: "taken" };
+export type Question = { metric: keyof typeof verbs; threshold: number; context: string; format: string };
 type Delivery = { name: string; player: string | null; runs: number; actual: number | null };
 export type Match = {
   id: string;
@@ -15,13 +15,16 @@ export type Match = {
 };
 export const number = (n: number) => n.toLocaleString("en-IN");
 const stat = (q: Question, value: number) => {
-  if (q.metric === "threeWicketGames") return `${value} games with 3+ wickets`;
+  if (q.metric === "threeWicketGames") return `${value} ${value===1?"game":"games"} with 3+ wickets`;
+  if (value===1) return `1 ${{runs:"run",fours:"four",sixes:"six",matches:"match",innings:"innings",catches:"catch",wickets:"wicket"}[q.metric]}`;
   return `${number(value)} ${q.metric}`;
 };
 export function prompt(q: Question) {
-  if (q.metric === "threeWicketGames") return `Who took 3+ wickets in more than ${q.threshold} IPL matches?`;
-  if (q.metric === "catches") return `Who has taken more than ${q.threshold} IPL catches?`;
-  return `Name a player who has ${verbs[q.metric]} more than ${number(q.threshold)} ${q.metric} in IPL history.`;
+  const mark = `more than ${number(q.threshold)}`;
+  if (q.metric === "threeWicketGames") return `Who took 3+ wickets in ${mark} ${q.context}?`;
+  if (q.metric === "matches") return `Who has played ${mark} ${q.context}?`;
+  if (q.metric === "innings") return `Who has ${mark} batting innings in ${q.context}?`;
+  return `Who has ${verbs[q.metric]} ${mark} ${q.metric} in ${q.context}?`;
 }
 export const category = (q: Question) =>
   q.metric === "matches" ? "Appearances" : q.metric === "catches" ? "Fielding" :
